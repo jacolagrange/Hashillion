@@ -47,44 +47,42 @@ function seededRandom(seedText) {
   };
 }
 
+/** First daily dive (#1). Dive numbers and the schedule count days from here. */
+const EPOCH = '2026-12-09';
+
 /**
- * Suggest questions for a date: prefers questions not used in the 30 days before,
- * and spreads them over different categories.
+ * The questions for a date. Depends only on the date and the questions in data/,
+ * so everyone on the same version of the repo gets the same dive on the same day.
+ * Questions are walked through in a shuffled cycle, so none repeats until all were used.
  */
 function suggestDive(date) {
-  const all = q.allQuestions.all().map(parseQuestion);
-  const recent = new Set();
-  for (const row of q.recentDives.all(addDays(date, -30), date)) {
-    for (const id of JSON.parse(row.question_ids)) recent.add(id);
-  }
-  const rand = seededRandom(`hashillion:${date}`);
-  const shuffle = (arr) => {
-    const a = [...arr];
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
+  const all = q.allQuestions.all().map(parseQuestion).sort((a, b) => (a.prompt < b.prompt ? -1 : a.prompt > b.prompt ? 1 : 0));
+  const n = all.length;
+  const len = config.diveLength;
+  if (n < len) return all.map((x) => x.id);
+  const day = Math.round((Date.parse(date) - Date.parse(EPOCH)) / 86400000);
+  const rounds = new Map();
+  const order = (round) => {
+    if (!rounds.has(round)) {
+      const rand = seededRandom(`hashillion:round:${round}`);
+      const perm = [...all.keys()];
+      for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [perm[i], perm[j]] = [perm[j], perm[i]];
+      }
+      rounds.set(round, perm);
     }
-    return a;
+    return rounds.get(round);
   };
-  const fresh = shuffle(all.filter((x) => !recent.has(x.id)));
-  const used = shuffle(all.filter((x) => recent.has(x.id)));
   const picked = [];
-  const cats = new Set();
-  // First pass: one per category, from unused questions.
-  for (const x of fresh) {
-    if (picked.length >= config.diveLength) break;
-    if (!cats.has(x.category)) {
-      picked.push(x);
-      cats.add(x.category);
-    }
-  }
-  for (const x of [...fresh, ...used]) {
-    if (picked.length >= config.diveLength) break;
+  for (let k = day * len; picked.length < len; k++) {
+    const round = Math.floor(k / n);
+    const x = all[order(round)[k - round * n]];
     if (!picked.includes(x)) picked.push(x);
   }
   // Easy questions first, hard last.
-  const order = { easy: 0, medium: 1, hard: 2 };
-  picked.sort((a, b) => (order[a.difficulty] ?? 1) - (order[b.difficulty] ?? 1));
+  const rank = { easy: 0, medium: 1, hard: 2 };
+  picked.sort((a, b) => (rank[a.difficulty] ?? 1) - (rank[b.difficulty] ?? 1));
   return picked.map((x) => x.id);
 }
 
@@ -103,11 +101,10 @@ function getDive(date) {
   return { date, auto: !!row.auto, questions };
 }
 
-/** Dive number: days since the first dive ever, starting at #1. */
+/** Dive number: days since the first dive, starting at #1. Same for everyone. */
 function diveNumber(date) {
   if (isPractice(date)) return 0;
-  const first = db.prepare("SELECT MIN(date) AS d FROM dives WHERE date NOT LIKE 'P-%'").get().d || date;
-  return Math.round((Date.parse(date) - Date.parse(first)) / 86400000) + 1;
+  return Math.round((Date.parse(date) - Date.parse(EPOCH)) / 86400000) + 1;
 }
 
 /** Stable pseudo-random number per question and answer, to break ties fairly. */

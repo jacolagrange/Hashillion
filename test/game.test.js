@@ -156,3 +156,21 @@ test('random dives can be limited to chosen topics', async () => {
   const tiny = await call('POST', '/api/practice/new', { topics: ['nope'] });
   assert.equal(tiny.status, 400);
 });
+
+test('daily dives: same for everyone, no repeats until every question was used', () => {
+  const game = require('../server/game');
+  const { q } = require('../server/db');
+  const total = q.allQuestions.all().length;
+  const days = Math.floor(total / 7);
+  const seen = new Set();
+  for (let d = 0; d < days; d++) {
+    const ids = game.suggestDive(game.addDays('2026-12-09', d));
+    assert.equal(new Set(ids).size, 7);
+    for (const id of ids) {
+      assert.ok(!seen.has(id), 'a question repeated within one cycle');
+      seen.add(id);
+    }
+  }
+  assert.deepEqual(game.suggestDive('2027-01-01'), game.suggestDive('2027-01-01'));
+  assert.equal(game.diveNumber('2026-12-09'), 1);
+});

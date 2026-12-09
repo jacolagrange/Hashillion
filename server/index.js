@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const express = require('express');
 const config = require('./config');
-const { q, parseQuestion } = require('./db');
+const { db, q, parseQuestion } = require('./db');
 const game = require('./game');
 const scoring = require('./scoring');
 const { sanitizeQuestion } = require('./questions');
@@ -52,6 +52,9 @@ const seed = require('../data/seed-questions');
   // Sample questions that were removed from data/ stop being used (old results still work).
   const prompts = new Set(seed.map((x) => x.prompt));
   for (const row of q.sampleQuestions.all()) if (!prompts.has(row.prompt)) q.retireQuestion.run(row.id);
+  // Today's and future daily dives are recomputed from the current questions unless
+  // someone already started playing them, so everyone on this version gets the same dive.
+  db.prepare("DELETE FROM dives WHERE date NOT LIKE 'P-%' AND date >= ? AND date NOT IN (SELECT date FROM plays)").run(game.today());
   if (added) console.log(`Loaded ${added} new sample questions.`);
   if (updated) console.log(`Updated ${updated} sample questions with new answers.`);
 }
