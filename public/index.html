@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hashillion</title>
+<meta name="description" content="A daily computer science trivia game. Seven prompts, 25 seconds each, and the rarest correct answers score the most. Run in O(1).">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<style>
+  /* ---------- home ---------- */
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: clamp(20px, 4vw, 48px); align-items: center; padding: clamp(12px, 3vw, 40px) 0 32px;
+  }
+  .hero h1 { font-size: clamp(36px, 6vw, 56px); line-height: 1.02; margin: 0 0 14px; text-wrap: balance; letter-spacing: -.02em; }
+  .hero h1 .mono { color: var(--t-o1); }
+  .hero p.lead { font-size: 18px; margin: 0 0 22px; max-width: 34ch; color: var(--muted); }
+  .dive-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .chart-card { padding: 14px 14px 10px; }
+  .fig { position: relative; aspect-ratio: 4 / 3; }
+  .fig svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .chart-caption { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); padding: 6px 4px 0; }
+
+  .how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .how .panel { padding: 18px; }
+  .how h3 { margin: 0 0 4px; font-size: 17px; }
+  .how p { margin: 0; color: var(--muted); font-size: 15px; }
+  .how .n { font-family: var(--mono); font-weight: 700; color: var(--accent); }
+
+  .legend { padding: 18px; margin-bottom: 48px; }
+  .legend h3 { margin: 0 0 12px; font-size: 17px; }
+  .legend-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 18px; }
+  .legend-row { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+  .legend-row .pts { margin-left: auto; font-family: var(--mono); font-weight: 600; }
+
+  /* ---------- play ---------- */
+  .play { max-width: 720px; margin: 0 auto; padding: 8px 0 48px; }
+  .progress { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+  .dots { display: flex; gap: 6px; flex: 1; }
+  .dot { flex: 1; height: 8px; border-radius: 99px; background: var(--line); }
+  .dot.done { background: var(--t, var(--ink)); }
+  .dot.now { background: var(--ink); }
+  .score-pill { font-family: var(--mono); font-weight: 700; font-size: 15px; white-space: nowrap; }
+
+  .q-card { padding: clamp(20px, 4vw, 36px); position: relative; overflow: hidden; }
+  .q-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .q-num { font-family: var(--mono); color: var(--muted); font-size: 14px; }
+  .prompt { font-size: clamp(28px, 5vw, 42px); line-height: 1.08; margin: 0 0 24px; text-wrap: balance; letter-spacing: -.01em; }
+
+  .timer { position: relative; height: 10px; border-radius: 99px; background: var(--panel-2); overflow: hidden; margin-bottom: 8px; }
+  .timer i { position: absolute; inset: 0; transform-origin: left; background: var(--ink); }
+  .timer.low i { background: var(--t-onfact); }
+  .timer-row { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+
+  .answer-form { display: flex; gap: 10px; }
+  .answer-form input {
+    flex: 1; min-height: 58px; font-family: var(--mono); font-size: 20px; padding: 0 18px;
+    border: 2px solid var(--ink); border-radius: 12px; background: var(--panel);
+  }
+  .answer-form .btn { min-height: 58px; border-radius: 12px; }
+
+  .reveal { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 18px; align-items: center; }
+  .reveal .big { font-family: var(--mono); font-weight: 700; white-space: nowrap; font-size: clamp(34px, 8vw, 64px); line-height: 1; color: var(--t); }
+  .reveal .plus { font-family: var(--mono); font-weight: 700; font-size: 22px; margin: 8px 0 4px; }
+  .reveal .label { color: var(--muted); margin: 0 0 12px; }
+  .reveal .yours { font-size: 15px; margin: 0 0 6px; }
+  .reveal .popular { font-size: 14px; color: var(--muted); margin: 0; }
+  .mini-fig { position: relative; aspect-ratio: 1; }
+  .mini-fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .next-row { display: flex; justify-content: flex-end; margin-top: 18px; }
+  .pop { animation: pop .35s cubic-bezier(.2, 1.4, .5, 1); }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } }
+
+  /* ---------- results ---------- */
+  .results { padding: 8px 0 56px; }
+  .res-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: end; margin-bottom: 18px; }
+  .res-head h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); line-height: 1.05; letter-spacing: -.02em; }
+  .res-score { font-family: var(--mono); font-weight: 700; font-size: clamp(44px, 9vw, 76px); line-height: 1; text-align: right; }
+  .res-score small { font-size: .4em; color: var(--muted); }
+  .res-sub { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+
+  .table-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: 0 0 10px; }
+  .table-title h2 { white-space: nowrap; }
+  .table-title h2 { margin: 0; font-size: 20px; }
+  .buckets { display: grid; gap: 10px; }
+  .bucket { display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: stretch; }
+  .bucket .idx {
+    display: grid; place-items: center; font-family: var(--mono); font-weight: 700; font-size: 14px;
+    background: var(--ink); color: var(--bg); border-radius: 12px 0 0 12px;
+  }
+  .bucket .body { border-radius: 0 12px 12px 0; padding: 12px 14px; }
+  .b-prompt { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
+  .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .entry {
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px;
+    border: 2px solid var(--t); font-family: var(--mono); font-weight: 600; font-size: 15px; max-width: 100%;
+  }
+  .entry span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .arrow { color: var(--muted); font-family: var(--mono); font-size: 13px; }
+  .ghost { width: 34px; height: 30px; border-radius: 8px; border: 2px dashed var(--line); }
+  .no-coll { font-size: 13px; color: var(--t-o1); font-weight: 600; }
+  .b-right { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .b-pts { font-family: var(--mono); font-weight: 700; min-width: 3ch; text-align: right; }
+  details.more { margin-top: 10px; font-size: 14px; }
+  details.more summary { cursor: pointer; color: var(--muted); font-weight: 500; min-height: 32px; display: flex; align-items: center; }
+  .more-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding-top: 8px; }
+  .more-grid h4 { margin: 0 0 6px; font-size: 13px; }
+  .bar-row { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 4px; }
+  .bar { position: relative; padding: 2px 6px; border-radius: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .bar::before { content: ''; position: absolute; inset: 0; width: var(--w); background: var(--panel-2); z-index: -1; }
+  .bar-row .pct { font-family: var(--mono); text-align: right; color: var(--muted); }
+  .rare-list { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .share-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 22px 0 8px; }
+  .countdown { font-family: var(--mono); color: var(--muted); font-size: 14px; }
+  footer { padding: 24px 0 40px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: minmax(0, 1fr); }
+    .how { grid-template-columns: minmax(0, 1fr); }
+    .reveal { grid-template-columns: minmax(0, 1fr) 110px; }
+    .more-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 480px) {
+    .answer-form { flex-direction: column; }
+    .res-head { grid-template-columns: minmax(0, 1fr); }
+    .res-score { text-align: left; }
+    .bucket { grid-template-columns: 40px minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="/" aria-label="Hashillion home">
+      <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="9" fill="currentColor"/><path d="M12 8 10 26M22 8l-2 18M7.5 14h20M6.5 21h20" stroke="var(--bg)" stroke-width="3" stroke-linecap="round"/></svg>
+      <span id="brand">Hashillion</span>
+    </a>
+    <span class="chip mono" id="topDate">Daily dive</span>
+  </header>
+
+  <!-- HOME -->
+  <main id="home">
+    <section class="hero">
+      <div>
+        <div class="dive-meta"><span class="chip" id="diveNo">Dive #1</span><span class="chip">7 prompts</span><span class="chip">25 s each</span></div>
+        <h1>Think of the answer nobody else did. Run in <span class="mono">O(1)</span>.</h1>
+        <p class="lead">A daily computer science trivia game. Every prompt has many right answers, and the rarer yours is, the faster it runs.</p>
+        <div class="actions">
+          <button class="btn" id="startBtn" disabled>Loading…</button>
+          <span class="muted" id="startNote"></span>
+        </div>
+      </div>
+      <div class="panel chart-card">
+        <div class="fig" id="heroFig"><svg id="heroChart" role="img" aria-label="Six complexity curves from O(1) to O(n!)"></svg></div>
+        <div class="chart-caption"><span>input size: how many people said it →</span><span>↑ time</span></div>
+      </div>
+    </section>
+
+    <section class="how">
+      <div class="panel"><h3><span class="n">1.</span> Read the prompt</h3><p>"Name a sorting algorithm." Seven prompts, a new set every day, the same for everyone.</p></div>
+      <div class="panel"><h3><span class="n">2.</span> Answer in 25 seconds</h3><p>Any correct answer counts. Small typos are forgiven; wrong answers segfault for 0 points.</p></div>
+      <div class="panel"><h3><span class="n">3.</span> Avoid collisions</h3><p>Answers everyone gives run in O(n!). An answer almost nobody gives hashes to its own bucket: O(1), 100 points.</p></div>
+    </section>
+
+    <section class="panel legend">
+      <h3>Complexity tiers</h3>
+      <div class="legend-rows" id="legend"></div>
+    </section>
+  </main>
+
+  <!-- PLAY -->
+  <main id="play" class="play hidden">
+    <div class="progress"><div class="dots" id="dots"></div><span class="score-pill" id="score">0 pts</span></div>
+    <section class="panel q-card">
+      <div class="q-top"><span class="q-num" id="qNum">1 / 7</span><span class="chip" id="qCat">Category</span></div>
+      <h2 class="prompt" id="qPrompt">…</h2>
+
+      <div id="askArea">
+        <div class="timer" id="timer"><i id="timerBar"></i></div>
+        <div class="timer-row"><span>time left</span><span id="timerText">25.0 s</span></div>
+        <form class="answer-form" id="answerForm" autocomplete="off">
+          <input type="text" id="answerInput" placeholder="Type your answer" maxlength="100" aria-label="Your answer" autocapitalize="off" spellcheck="false">
+          <button class="btn" type="submit" id="submitBtn">Submit</button>
+        </form>
+      </div>
+
+      <div id="revealArea" class="hidden">
+        <div class="reveal" id="reveal">
+          <div>
+            <div class="big pop" id="rTier">O(1)</div>
+            <div class="plus" id="rPoints">+100</div>
+            <p class="label" id="rLabel"></p>
+            <p class="yours" id="rYours"></p>
+            <p class="popular" id="rPopular"></p>
+          </div>
+          <div class="mini-fig"><svg id="miniChart" aria-hidden="true"></svg></div>
+        </div>
+        <div class="next-row"><button class="btn" id="nextBtn">Next prompt →</button></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- RESULTS -->
+  <main id="results" class="results hidden">
+    <div class="res-head">
+      <div>
+        <p class="muted mono" id="resDive" style="margin:0 0 6px">Dive #1</p>
+        <h1 id="resLevel">Staff Engineer</h1>
+      </div>
+      <div class="res-score" id="resScore">0<small>/700</small></div>
+    </div>
+    <div class="res-sub" id="resSub"></div>
+
+    <div class="table-title"><h2>Your hash table</h2><span class="muted" style="font-size:13px">Dashed slots are other players who collided with you</span></div>
+    <div class="buckets" id="buckets"></div>
+
+    <div class="share-row">
+      <button class="btn" id="shareBtn">Copy result</button>
+      <span class="countdown" id="countdown"></span>
+    </div>
+  </main>
+
+  <footer><span id="footName">Hashillion</span><span>A new dive every day at midnight.</span></footer>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
