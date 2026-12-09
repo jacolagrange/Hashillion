@@ -57,9 +57,4 @@ module.exports = [
     a: 'stdio.h; stdlib.h; string.h; math.h; stdint.h; stdbool.h; stddef.h; ctype.h; time.h; assert.h; limits.h; errno.h; signal.h; stdarg.h; float.h; locale.h; setjmp.h; inttypes.h; wchar.h; wctype.h; complex.h; fenv.h; tgmath.h; threads.h; stdatomic.h; stdalign.h; stdnoreturn.h; uchar.h; iso646.h; stdckdint.h; stdbit.h; unistd.h; fcntl.h; pthread.h; sys/types.h; sys/stat.h; sys/mman.h; sys/socket.h; sys/wait.h; sys/time.h; sys/ioctl.h; sys/select.h; dirent.h; dlfcn.h; netinet/in.h; arpa/inet.h; netdb.h; poll.h; termios.h; semaphore.h; sched.h; strings.h; regex.h; glob.h; getopt.h; libgen.h; syslog.h; pwd.h; grp.h; malloc.h; alloca.h; stdio_ext.h; windows.h; conio.h',
     info: { 'iso646.h': 'Defines spelled-out operators like and, or and not_eq for keyboards that lacked symbols like & and |.' },
   },
-  {
-    p: 'Name a computer bus or hardware interconnect', c: 'Computer architecture', d: 'medium', pin: 'Token ring',
-    a: 'PCIe|pci express; USB; SATA; PCI; I2C|i²c|iic; SPI; UART; Ethernet; Thunderbolt; HDMI; DisplayPort; NVLink; Infinity Fabric; QPI|quickpath interconnect; UPI|ultra path interconnect; HyperTransport; Front-side bus|fsb; Memory bus; System bus; Address bus; Data bus; Control bus; AGP; ISA; EISA; VESA local bus|vlb; SCSI; SAS|serial attached scsi; IDE|pata|ata; M.2; NVMe; CXL|compute express link; InfiniBand; Fibre Channel; CAN bus|can; LIN bus; FlexRay; JTAG; SWD|serial wire debug; 1-Wire|one wire; SMBus; PMBus; I3C; MIPI; CSI; DSI; AXI; AHB; APB; AMBA; Wishbone; TileLink; Avalon; OCP; CCIX; Gen-Z; UCIe; DMI|direct media interface; LPC|low pin count; FireWire|ieee 1394; RS-232|serial port; RS-485; Parallel port|centronics; GPIB; Token ring; Mesh interconnect; Ring bus; Crossbar; Network on chip|noc',
-    info: { 'Token ring': 'An IBM LAN technology where a token circulated around a ring and only its holder could transmit.' },
-  },
 ];

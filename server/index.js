@@ -28,6 +28,7 @@ const seed = require('../data/seed-questions');
     // answers players already gave point at it.
     const existing = parseQuestion(q.question.get(row.id));
     if (existing.source !== 'sample') continue; // questions you added to your own database are never touched
+    if (existing.category !== s.category) q.setCategory.run(s.category, row.id);
     const merged = existing.answers.map((a) => ({ ...a }));
     for (const a of merged) delete a.pinned;
     for (const fresh of s.answers) {
@@ -48,6 +49,9 @@ const seed = require('../data/seed-questions');
       updated++;
     }
   }
+  // Sample questions that were removed from data/ stop being used (old results still work).
+  const prompts = new Set(seed.map((x) => x.prompt));
+  for (const row of q.sampleQuestions.all()) if (!prompts.has(row.prompt)) q.retireQuestion.run(row.id);
   if (added) console.log(`Loaded ${added} new sample questions.`);
   if (updated) console.log(`Updated ${updated} sample questions with new answers.`);
 }

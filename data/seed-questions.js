@@ -550,7 +550,7 @@ for (const file of fs.readdirSync(bankDir).filter((f) => f.endsWith('.js')).sort
 
 // Merge the extra answer lists (kept in separate files so they are easy to extend).
 const extras = {};
-for (const file of ['./extra-answers-1', './extra-answers-2', './extra-answers-3', './extra-answers-4', './extra-answers-5']) {
+for (const file of ['./extra-answers-1', './extra-answers-2', './extra-answers-3', './extra-answers-4', './extra-answers-5', './extra-answers-6']) {
   for (const [prompt, list] of Object.entries(require(file))) extras[prompt] = [...(extras[prompt] || []), ...list];
 }
 for (const question of questions) {
@@ -578,6 +578,13 @@ for (const question of questions) {
 }
 for (const prompt of Object.keys(extras)) {
   if (!questions.some((x) => x.prompt === prompt)) throw new Error(`Extra answers for unknown prompt: ${prompt}`);
+}
+// Topic overrides.
+const categories = require('./categories');
+for (const [prompt, category] of Object.entries(categories)) {
+  const question = questions.find((x) => x.prompt === prompt);
+  if (!question) throw new Error(`Category override for unknown prompt: ${prompt}`);
+  question.category = category;
 }
 
 module.exports = questions;

@@ -89,7 +89,10 @@ function parseQuestion(row) {
 }
 
 const q = {
-  allQuestions: db.prepare('SELECT * FROM questions ORDER BY id DESC'),
+  allQuestions: db.prepare("SELECT * FROM questions WHERE source != 'retired' ORDER BY id DESC"),
+  sampleQuestions: db.prepare("SELECT id, prompt FROM questions WHERE source = 'sample'"),
+  retireQuestion: db.prepare("UPDATE questions SET source = 'retired' WHERE id = ?"),
+  setCategory: db.prepare('UPDATE questions SET category = ? WHERE id = ?'),
   question: db.prepare('SELECT * FROM questions WHERE id = ?'),
   insertQuestion: db.prepare(
     'INSERT INTO questions (prompt, category, difficulty, answers, source, rule) VALUES (?, ?, ?, ?, ?, ?)'
