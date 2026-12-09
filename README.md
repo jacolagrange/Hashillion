@@ -55,6 +55,20 @@ git push
 
 Everyone else gets them with `git pull`.
 
+## Suggest a missing answer
+
+After a dive, open a question on the results screen and tap **Missing an answer? Suggest it**. The game first checks whether your answer already counts. If it doesn't, a pre-filled GitHub issue opens; submit it (you need a GitHub account).
+
+The maintainer replies with one command and a bot adds the answer to `data/community.json`:
+
+| Reply | Result |
+| --- | --- |
+| `/o1 <one-sentence explanation>` | Becomes the new O(1); the old O(1) answer drops to O(log n) |
+| `/logn` `/nlogn` `/n2` `/2n` `/nfact` | Added in that tier (an explanation may follow) |
+| `/reject` | Closed without adding |
+
+Add `!` (for example `/logn!`) to add it even if the game thinks it already counts. Extra lines `name: Proper Name` and `aliases: one, two` fix the spelling or add other spellings.
+
 ## Settings
 
 All settings are optional. To change the port, timezone or database location, copy `.env.example` to `.env` and edit it. To start over with a fresh database, delete `hashillion.db`.

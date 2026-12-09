@@ -171,3 +171,25 @@ test('questions are validated and cleaned', () => {
   assert.equal(q.answers[2].weight, 100); // clamped
   assert.throws(() => sanitizeQuestion({ prompt: 'x', answers: [{ answer: 'a' }] }));
 });
+
+test('approved community answers land in the chosen tier', () => {
+  const { applyCommunity } = require('../data/community');
+  const { rankTiers } = require('../server/scoring');
+  const fresh = () => JSON.parse(JSON.stringify(require('../data/seed-questions').find((x) => x.prompt === 'Name an operating system')));
+  const tierOf = (question, name) => {
+    const ranked = question.answers.filter((a) => !a.pinned).sort((a, b) => b.weight - a.weight);
+    if (question.answers.find((a) => a.answer === name).pinned) return 'o1';
+    return rankTiers(ranked.length)[ranked.findIndex((a) => a.answer === name)];
+  };
+  for (const tier of ['ologn', 'onlogn', 'on2', 'o2n', 'onfact']) {
+    const question = fresh();
+    applyCommunity([question], [{ prompt: question.prompt, answer: 'Zz Test', tier }]);
+    assert.equal(tierOf(question, 'Zz Test'), tier);
+  }
+  const question = fresh();
+  const old = question.answers.find((a) => a.pinned).answer;
+  applyCommunity([question], [{ prompt: question.prompt, answer: 'Zz Test', tier: 'o1', info: 'x' }]);
+  assert.equal(question.answers.filter((a) => a.pinned).length, 1);
+  assert.equal(tierOf(question, 'Zz Test'), 'o1');
+  assert.equal(tierOf(question, old), 'ologn');
+});

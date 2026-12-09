@@ -134,6 +134,28 @@ app.post('/api/play/next', handle((req, res) => {
   const pid = playerId(req, res);
   return game.nextQuestion(diveKey(req, res, pid), pid);
 }));
+// "Missing an answer?": checks whether the game already accepts it, otherwise
+// returns a pre-filled GitHub issue for the maintainer to approve.
+app.post('/api/suggest', handle((req, res) => {
+  const prompt = String(req.body?.prompt || '');
+  const text = String(req.body?.answer || '').trim().slice(0, 120);
+  const note = String(req.body?.note || '').trim().slice(0, 500);
+  const row = q.questionByPrompt.get(prompt);
+  if (!row || !text) return res.status(400).json({ error: 'Type the answer you think is missing.' });
+  const question = parseQuestion(q.question.get(row.id));
+  const i = scoring.matchAnswer(text, question.answers, question.prompt);
+  if (i >= 0) return res.json({ known: question.answers[i].answer });
+  const title = `Answer suggestion: ${text} → ${prompt}`;
+  const body = [
+    '### Question', prompt, '', '### Suggested answer', text, '', '### Note', note || '_none_', '',
+    '<!-- hashillion-suggestion -->',
+    '---',
+    '_Maintainer: reply `/o1 <explanation>`, `/logn`, `/nlogn`, `/n2`, `/2n`, `/nfact` or `/reject`._',
+  ].join('\n');
+  const url = `https://github.com/${config.repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  res.json({ url });
+}));
+
 app.post('/api/play/answer', handle((req, res) => {
   const pid = playerId(req, res);
   const { position, answer } = req.body || {};

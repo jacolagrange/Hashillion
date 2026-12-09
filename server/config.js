@@ -3,6 +3,8 @@
 module.exports = {
   /** Game name, shown in the UI. Change it here to rename the game. */
   gameName: process.env.GAME_NAME || 'Hashillion',
+  // GitHub repo that receives answer suggestions (as issues).
+  repo: process.env.GITHUB_REPO || 'jacolagrange/Hashillion',
   port: Number(process.env.PORT) || 3000,
   dbPath: process.env.DB_PATH || './hashillion.db',
   timezone: process.env.GAME_TZ || 'Europe/Brussels',

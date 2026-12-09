@@ -1,0 +1,53 @@
+# Applies answer suggestions: when the repo owner replies to a suggestion issue
+# with /o1, /logn, /nlogn, /n2, /2n, /nfact or /reject, the answer is added to
+# data/community.json, committed, and the issue is closed.
+name: Answer suggestions
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency: suggestions
+
+jobs:
+  apply:
+    if: >-
+      !github.event.issue.pull_request &&
+      github.event.comment.user.login == github.repository_owner &&
+      startsWith(github.event.comment.body, '/') &&
+      contains(github.event.issue.body, 'hashillion-suggestion')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply the decision
+        id: apply
+        run: node scripts/apply-suggestion.js
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+      - name: Commit
+        if: steps.apply.outputs.result == 'added'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/community.json
+          git commit -F commit-message.txt
+          git push
+      - name: Reply and close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+          RESULT: ${{ steps.apply.outputs.result }}
+        run: |
+          gh issue comment "$NUMBER" --body-file reply.md
+          case "$RESULT" in
+            added|known) gh issue close "$NUMBER" --reason completed ;;
+            rejected) gh issue close "$NUMBER" --reason "not planned" ;;
+          esac

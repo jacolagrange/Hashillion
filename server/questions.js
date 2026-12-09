@@ -16,7 +16,7 @@ function sanitizeQuestion(input) {
       .map((s) => String(s).trim().slice(0, 80))
       .filter(Boolean)
       .slice(0, 10);
-    const weight = Math.max(0.1, Math.min(100, Number(a.weight) || 1));
+    const weight = Math.max(0.001, Math.min(100, Number(a.weight) || 1));
     const info = String(a.info || '').trim().slice(0, 240);
     const entry = { answer, aliases, weight };
     if (info) entry.info = info;

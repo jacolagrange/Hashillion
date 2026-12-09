@@ -570,6 +570,8 @@ function openSheet(i) {
   for (const a of sheetQ.all) counts[a.tier] = (counts[a.tier] || 0) + 1;
   $('sheetSum').innerHTML = TIER_ORDER.map((t) => `<span class="tier-badge t-${t}">${esc(tierById(t).name)} <span class="muted">${counts[t]}</span></span>`).join('');
   $('sheetSearch').value = '';
+  $('suggestForm').classList.add('hidden');
+  $('suggestOpen').classList.remove('hidden');
   renderSheetList();
   $('sheet').classList.remove('hidden');
   $('sheetBg').classList.remove('hidden');
@@ -580,7 +582,10 @@ function openSheet(i) {
 function renderSheetList() {
   const term = $('sheetSearch').value.trim().toLowerCase();
   const list = sheetQ.all.filter((a) => !term || a.answer.toLowerCase().includes(term) || (a.info || '').toLowerCase().includes(term));
-  if (!list.length) { $('sheetList').innerHTML = '<p class="muted">No accepted answer matches that.</p>'; return; }
+  if (!list.length) {
+    $('sheetList').innerHTML = '<p class="muted">No accepted answer matches that. Think it should count? Suggest it below.</p>';
+    return;
+  }
   // Rarest (best) first.
   $('sheetList').innerHTML = TIER_ORDER.map((t) => {
     const items = list.filter((a) => a.tier === t);
@@ -606,6 +611,42 @@ function closeSheet() {
 }
 
 $('sheetSearch').addEventListener('input', renderSheetList);
+
+// "Missing an answer?": the game checks it first, then opens a pre-filled GitHub issue.
+$('suggestOpen').addEventListener('click', () => {
+  $('suggestOpen').classList.add('hidden');
+  $('suggestForm').classList.remove('hidden');
+  $('suggestAnswer').value = $('sheetSearch').value.trim();
+  $('suggestNote').value = '';
+  $('suggestMsg').textContent = 'Opens a pre-filled GitHub issue. You need a GitHub account.';
+  $('suggestAnswer').focus();
+});
+$('suggestForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const answer = $('suggestAnswer').value.trim();
+  if (!answer || !sheetQ) return;
+  const tab = window.open('', '_blank'); // opened now so pop-up blockers allow it
+  try {
+    const r = await fetch('/api/suggest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: sheetQ.prompt, answer, note: $('suggestNote').value }),
+    }).then((x) => x.json());
+    if (r.known) {
+      tab?.close();
+      $('suggestMsg').textContent = `That already counts, as “${r.known}”.`;
+    } else if (r.url) {
+      if (tab) tab.location = r.url; else location.href = r.url;
+      $('suggestMsg').textContent = 'Thanks! Submit the issue on GitHub to send it.';
+    } else {
+      tab?.close();
+      $('suggestMsg').textContent = r.error || 'Something went wrong.';
+    }
+  } catch {
+    tab?.close();
+    $('suggestMsg').textContent = 'Could not reach the game server.';
+  }
+});
 $('sheetClose').addEventListener('click', closeSheet);
 $('sheetBg').addEventListener('click', () => { closeSheet(); closePicker(); });
 document.addEventListener('keydown', (e) => {

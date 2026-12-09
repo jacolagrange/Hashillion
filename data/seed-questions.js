@@ -579,6 +579,9 @@ for (const question of questions) {
 for (const prompt of Object.keys(extras)) {
   if (!questions.some((x) => x.prompt === prompt)) throw new Error(`Extra answers for unknown prompt: ${prompt}`);
 }
+// Answers approved from player suggestions on GitHub.
+require('./community').applyCommunity(questions, require('./community.json'));
+
 // Topic overrides.
 const categories = require('./categories');
 for (const [prompt, category] of Object.entries(categories)) {
