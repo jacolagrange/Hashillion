@@ -31,7 +31,7 @@ module.exports = [
     p: 'Name a sorting algorithm',  // the question
     c: 'Algorithms',                // category (see topicGroups in server/config.js)
     d: 'easy',                      // easy | medium | hard
-    pin: 'Stalin sort',             // the one rare O(1) answer
+    pin: 'XXXXX',             // the one rare O(1) answer
     a: 'Quicksort|quick sort; Merge sort; Bubble sort; ...; Stalin sort',
     info: { 'Stalin sort': 'Deletes every element that is out of order.' }, // optional
   },
