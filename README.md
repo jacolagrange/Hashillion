@@ -32,8 +32,8 @@ module.exports = [
     c: 'Algorithms',                // category (see topicGroups in server/config.js)
     d: 'easy',                      // easy | medium | hard
     pin: 'XXXXX',             // the one rare O(1) answer
-    a: 'Quicksort|quick sort; Merge sort; Bubble sort; ...; Stalin sort',
-    info: { 'Stalin sort': 'Deletes every element that is out of order.' }, // optional
+    a: 'Quicksort|quick sort; XXXXX; XXXXX; ...; XXXXX',
+    info: { 'XXXXX': 'Deletes every element that is out of order.' }, // optional
   },
 ];
 ```
@@ -41,7 +41,7 @@ module.exports = [
 - List the answers in `a` from most common to least common, separated by `;`.
 - Put alternative spellings after `|`.
 - Give each question at least 51 answers, so every time-complexity tier has at least 10.
-- For number questions, you can add `rule: 'prime'` (or `power-of-two`, `fibonacci`, `perfect-square`, `perfect-cube`, `triangular`, `perfect-number`). Any correct number is then accepted, including expressions like `2^31-1`.
+- For number questions, you can add `rule: 'prime'` (or `power-of-two`, `fibonacci`, `perfect-square`, `perfect-cube`, `triangular`, `perfect-number`). Any correct number is then accepted, including expressions like `2^31-1`.  
 
 Run `npm test` to check that every answer is recognised and the format is correct.
 
