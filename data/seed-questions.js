@@ -473,6 +473,15 @@ for (const question of questions) {
   const more = extras[question.prompt];
   if (more) question.answers.push(...q('', '', '', more).answers);
 }
+// One-sentence explanations shown in the answer list after a dive.
+const info = require('./answer-info');
+for (const question of questions) {
+  for (const [name, text] of Object.entries(info[question.prompt] || {})) {
+    const a = question.answers.find((x) => x.answer === name);
+    if (!a) throw new Error(`Explanation for unknown answer "${name}" in "${question.prompt}"`);
+    a.info = text;
+  }
+}
 for (const prompt of Object.keys(extras)) {
   if (!questions.some((x) => x.prompt === prompt)) throw new Error(`Extra answers for unknown prompt: ${prompt}`);
 }

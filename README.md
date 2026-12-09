@@ -2,7 +2,7 @@
 
 **A daily computer science trivia game where the rarest correct answer wins.**
 
-Every day there are seven prompts, such as *"Name a sorting algorithm"*, and you have 25 seconds for each one.
+Every day there are seven prompts, such as *"Name a sorting algorithm"* or *"Name a component inside a CPU"*, and you have 25 seconds for each one.
 Every prompt has many right answers. The fewer other players gave yours, the better its time complexity:
 
 | Tier | Meaning | Points |
@@ -23,16 +23,24 @@ Inspired by [Krillion](https://krillion.io).
 ## Features
 
 - **Daily dive**: the same 7 prompts for everyone, starting at midnight in the timezone you set. Each player can play once a day, with no account needed.
+- **Retry until time is up**: a wrong answer isn't locked in. You can keep guessing, and only a time-out is a `Segfault`.
 - **Rarity scoring**: answers are scored against what everyone else answered for that prompt. Until enough people have played, each answer's estimated popularity (its *weight*) fills in.
-- **Forgiving input**: case, spacing and punctuation don't matter, aliases count (`JS` = `JavaScript`), and small typos are forgiven. Numbers must be exact.
-- **Results**: a hash-table view of your answers, the most common answers, rare answers you could have given, your percentile, and a shareable emoji grid.
+- **Careful answer recognition** (`server/scoring.js`):
+  - Case, spacing, punctuation, accents and possessives don't matter.
+  - Filler words from the prompt are ignored, so "XOR gate", "quick sort algorithm" and "ext4 file system" all count.
+  - Plurals count ("registers"), and so do aliases ("eax" = RAX, "std::vector" = vector).
+  - Typos are forgiven, including swapped letters ("unsgined").
+  - Short answers stay exact, so `jl` and `jle` are different, and port numbers must match exactly.
+  - Typing several answers at once is rejected.
+- **40 low-level sample questions with 3,200+ accepted answers**: algorithms, data structures, CPU internals, pipelines, caches, memory, digital logic, C/C++, x86, Linux, git, file systems and more. Some 275 rare answers come with a one-sentence explanation.
+- **Results**: your answers drawn as a hash table (buckets, linked-list nodes, collision chains, NULL). Tap a bucket to see every accepted answer grouped by rarity, with search and explanations.
 - **Admin panel** at `/admin`:
-  - **Schedule**: choose the 7 prompts for any day and put them in order, or use *Suggest 7*. Days you leave open are filled automatically, preferring questions not used in the last 30 days and covering different categories.
-  - **Question bank**: add and edit prompts and their accepted answers.
-  - **Generate**: describe a topic and Claude writes new prompts with long lists of answers. You review them, edit them, and save the ones you want.
-  - **Unrecognized answers**: see what players typed that wasn't accepted. If an answer is actually correct, accept it, and everyone who typed it gets their points back.
-  - **Stats**: players, average and best score, and answer counts per prompt for any day.
-- 22 sample questions to start with, covering algorithms, networking, languages, systems, theory, history and more.
+  - **Schedule**: choose the 7 prompts for any day, or use *Suggest 7*. Days you leave open fill themselves automatically.
+  - **Question bank**: add and edit prompts. Answers are written one per line as `Answer|alias|alias:weight # explanation`.
+  - **Add questions**: copy a ready-made prompt into any Claude chat, paste the reply back, review, and save. No API key needed. With an API key it can also generate directly.
+  - **Unrecognized**: everything players typed that wasn't accepted. If one is correct, accept it as a new answer or as another name for an existing answer.
+  - **Stats**: players, scores and answer counts per day.
+- **Optional Claude referee**: with `ANTHROPIC_API_KEY` set, answers that aren't on the list are checked by Claude once each, and correct ones are added for everyone. Without a key it's simply off.
 
 ## Run it locally
 
@@ -52,7 +60,8 @@ npm start                 # http://localhost:3000, admin at http://localhost:300
 |---|---|
 | `ADMIN_PASSWORD` | Password for `/admin`. The admin panel is off until you set it. |
 | `SESSION_SECRET` | Long random string used to sign admin sessions. Set it in production so logins survive restarts. |
-| `ANTHROPIC_API_KEY` | Lets the admin panel generate questions with Claude. Get one at [console.anthropic.com](https://console.anthropic.com). |
+| `ANTHROPIC_API_KEY` | Optional. Lets the admin panel generate questions directly, and turns on the Claude referee for unlisted answers. Everything else works without it. |
+| `JUDGE` | Set to `off` to disable the Claude referee even when a key is set. |
 | `ANTHROPIC_MODEL` | Model used to generate questions (default `claude-sonnet-5-5`). |
 | `GAME_TZ` | Timezone where a new dive starts at midnight (default `Europe/Brussels`). |
 | `DB_PATH` | Where the SQLite database is stored (default `./hashillion.db`). |

@@ -332,7 +332,7 @@ function reveal(r, typed) {
     const same = r.matched && r.matched.toLowerCase() === typed.toLowerCase();
     $('vYours').innerHTML = `You said <b>${esc(typed)}</b>${same || !r.matched ? '' : ` (counted as <b>${esc(r.matched)}</b>)`}${r.sharePct != null ? ` · about ${esc(r.sharePct)}% of players` : ''}`;
   }
-  $('vPop').textContent = r.popular?.length ? `Most common: ${r.popular.join(', ')}` : '';
+  $('vPop').textContent = r.info ? r.info : (r.popular?.length ? `Most common: ${r.popular.join(', ')}` : '');
   $('score').textContent = r.score;
   $('scopeCh').textContent = `CH1 ${tier.id === 'invalid' ? 'NO SIGNAL' : tier.name}`;
   renderPins(current.position + 1);

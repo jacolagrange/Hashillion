@@ -288,6 +288,7 @@ async function submitAnswer(date, playerId, position, raw) {
     points: locked.tier.points,
     tier: locked.tier.id,
     matched: locked.index >= 0 ? question.answers[locked.index].answer : null,
+    info: locked.index >= 0 ? question.answers[locked.index].info || '' : '',
     sharePct: locked.share == null ? null : Math.round(locked.share * 1000) / 10,
     popular: stats.slice(0, 3).map((x) => x.answer),
     score: q.playById.get(play.id).score,
