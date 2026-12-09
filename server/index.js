@@ -14,13 +14,42 @@ const seed = require('../data/seed-questions');
 // (by prompt) after an update, so pulling new questions needs no database reset.
 {
   let added = 0;
+  let updated = 0;
   for (const raw of seed) {
-    if (q.questionByPrompt.get(raw.prompt)) continue;
     const s = sanitizeQuestion(raw);
-    q.insertQuestion.run(s.prompt, s.category, s.difficulty, JSON.stringify(s.answers), 'sample', s.rule || null);
-    added++;
+    const row = q.questionByPrompt.get(raw.prompt);
+    if (!row) {
+      q.insertQuestion.run(s.prompt, s.category, s.difficulty, JSON.stringify(s.answers), 'sample', s.rule || null);
+      added++;
+      continue;
+    }
+    // Existing sample question: merge in new answers and updated aliases, weights,
+    // explanations and the pin. Existing answers keep their position, because
+    // answers players already gave point at it.
+    const existing = parseQuestion(q.question.get(row.id));
+    if (existing.source !== 'sample') continue; // admin-made questions are never touched
+    const merged = existing.answers.map((a) => ({ ...a }));
+    for (const a of merged) delete a.pinned;
+    for (const fresh of s.answers) {
+      const old = merged.find((a) => a.answer === fresh.answer);
+      if (old) {
+        old.aliases = [...new Set([...(old.aliases || []), ...fresh.aliases])];
+        old.weight = fresh.weight;
+        if (fresh.info) old.info = fresh.info;
+        if (fresh.pinned) old.pinned = true;
+      } else {
+        merged.push(fresh);
+      }
+    }
+    const before = JSON.stringify(existing.answers);
+    const after = JSON.stringify(merged);
+    if (before !== after) {
+      q.setAnswers.run(after, row.id);
+      updated++;
+    }
   }
-  if (added) console.log(`Loaded ${added} sample questions.`);
+  if (added) console.log(`Loaded ${added} new sample questions.`);
+  if (updated) console.log(`Updated ${updated} sample questions with new answers.`);
 }
 
 const app = express();
