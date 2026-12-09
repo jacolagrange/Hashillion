@@ -21,7 +21,7 @@
         <rect x="4" y="4" width="36" height="24" rx="3" fill="#17191b" stroke="#000"/>
         <path d="M18 9.5 16 22.5M26 9.5l-2 13M12.5 13.5h19M11.5 18.5h19" stroke="#45c8ff" stroke-width="2.2" stroke-linecap="round"/>
       </svg>
-      <span><span class="name" id="brand">Hashillion</span><span class="silk rev">HX-7000 · daily dive</span></span>
+      <span><span class="name" id="brand">Hashillion</span><span class="silk rev">daily CS trivia</span></span>
     </a>
     <div class="top-right"><span class="silk silk-box" id="topDate">—</span></div>
   </header>
@@ -49,7 +49,7 @@
     .switch .label b { font-size: 22px; line-height: 1.1; }
     .switch:disabled { opacity: .5; cursor: wait; }
     .board-fig { position: relative; aspect-ratio: 1.25; }
-    .board-fig svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .board-fig svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; user-select: none; }
 
     .how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 28px 0 36px; }
     .step { padding: 22px; }
@@ -85,7 +85,7 @@
         </div>
         <p class="muted" id="startNote" style="margin:12px 0 0;font-size:15px"></p>
       </div>
-      <div class="board-fig"><svg id="boardArt" role="img" aria-label="A 14-pin chip labelled HX-7000 on a circuit board, one pin per prompt"></svg></div>
+      <div class="board-fig"><svg id="boardArt" role="img" aria-label="A chip labelled O(1) on a circuit board, one pin per prompt"></svg></div>
     </section>
 
     <section class="how" aria-label="How to play">

@@ -46,7 +46,7 @@ function show(view) {
 
 const tierById = (id) => cfg.tiers.find((t) => t.id === id) || cfg.tiers[cfg.tiers.length - 1];
 
-// ---------- board art: the HX-7000 chip ----------
+// ---------- board art: the O(1) chip ----------
 
 function drawBoard(svg) {
   const W = svg.clientWidth || 500;
@@ -85,11 +85,9 @@ function drawBoard(svg) {
   out += `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="6" fill="url(#chipG)" stroke="#000" stroke-width="2"/>`;
   out += `<path d="M${cx + cw / 2 - 14} ${cy} a14 14 0 0 0 28 0" fill="#0c0d0e"/>`;
   out += `<circle cx="${cx + 22}" cy="${cy + 24}" r="5" fill="#0c0d0e"/>`;
-  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 - 10}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-weight="700" font-size="${Math.round(cw / 7.5)}" fill="#d7dadc">HX-7000</text>`;
-  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 + 16}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="${Math.round(cw / 15)}" fill="#8b9296">HASHILLION</text>`;
-  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 + 36}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="${Math.round(cw / 17)}" fill="#6b7276">${esc(status ? `DIVE ${String(status.number).padStart(4, '0')}` : '')}</text>`;
-  // silkscreen around it
-
+  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 - 4}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-weight="700" font-size="${Math.round(cw / 3.6)}" fill="#45c8ff">O(1)</text>`;
+  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 + 30}" text-anchor="middle" font-family="IBM Plex Sans Condensed, sans-serif" font-weight="600" font-size="${Math.round(cw / 11)}" fill="#d7dadc" letter-spacing="1">HASHILLION</text>`;
+  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 + 52}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="${Math.round(cw / 17)}" fill="#7d858a">${esc(status ? `Dive #${status.number}` : '')}</text>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = `<defs><linearGradient id="chipG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e31"/><stop offset="1" stop-color="#121415"/></linearGradient></defs>${out}`;
 }
