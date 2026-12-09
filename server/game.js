@@ -327,7 +327,7 @@ function results(date, playerId) {
         rare: rare.slice(-12).reverse().map((s) => s.answer),
         totalAnswers: question.answers.length,
         // Every accepted answer with how rare it is, most common first.
-        all: byShare.map((s) => ({ answer: s.answer, pct: Math.round(s.share * 10000) / 100, tier: s.tier, mine: !!row && row.answer_index === s.index })),
+        all: byShare.map((s) => ({ answer: s.answer, info: question.answers[s.index].info || '', pct: Math.round(s.share * 10000) / 100, tier: s.tier, mine: !!row && row.answer_index === s.index })),
       };
     }),
   };

@@ -133,7 +133,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="schedule" aria-selected="true">Schedule</button>
       <button class="tab" role="tab" data-tab="bank">Question bank <span class="count" id="bankCount"></span></button>
-      <button class="tab" role="tab" data-tab="generate">Generate</button>
+      <button class="tab" role="tab" data-tab="generate">Add questions</button>
       <button class="tab" role="tab" data-tab="unrec">Unrecognized <span class="count" id="unrecCount"></span></button>
       <button class="tab" role="tab" data-tab="stats">Stats</button>
     </nav>
@@ -165,9 +165,23 @@
     <!-- GENERATE -->
     <section class="view hidden" id="view-generate">
       <div class="view-head">
-        <div><h2>Generate with Claude</h2><p>Describe a topic and Claude writes prompts with long lists of accepted answers. Review them, edit what you like, and save the good ones to the bank.</p></div>
+        <div><h2>Add questions with Claude</h2><p>Claude writes prompts with long lists of accepted answers. Review them, edit what you like, and save the good ones to the bank.</p></div>
       </div>
-      <div class="panel notice hidden" id="noKey">Question generation needs an Anthropic API key. Set <span class="mono">ANTHROPIC_API_KEY</span> on the server and restart it.</div>
+      <div class="panel form" id="chatFlow">
+        <h3 style="margin:0">With a Claude chat (no API key needed)</h3>
+        <div class="row">
+          <label>Topic <input type="text" id="chatTopic" placeholder="e.g. cache coherence, Rust, Linux kernel"></label>
+          <label style="flex:0 1 160px">Difficulty
+            <select id="chatDiff"><option value="any">Mixed</option><option>easy</option><option>medium</option><option>hard</option></select>
+          </label>
+          <label style="flex:0 1 110px">How many <input type="number" id="chatCount" min="1" max="10" value="5"></label>
+        </div>
+        <div class="row"><button class="btn copper" type="button" id="copyPrompt">1. Copy prompt</button><span class="muted">then paste it into a chat with Claude</span></div>
+        <label>2. Paste Claude's whole reply <textarea id="chatReply" placeholder="[{&quot;prompt&quot;: &quot;Name a ...&quot;, ...}]"></textarea></label>
+        <div class="row"><button class="btn" type="button" id="readReply">3. Review questions</button></div>
+        <textarea id="promptOut" class="hidden" readonly></textarea>
+      </div>
+      <div class="panel notice hidden" id="noKey">Generating directly from here needs an Anthropic API key (<span class="mono">ANTHROPIC_API_KEY</span>). The copy-paste flow above works without one.</div>
       <form class="panel form" id="genForm">
         <div class="row">
           <label>Topic <input type="text" id="genTopic" placeholder="e.g. operating systems, Rust, networking, CS history"></label>

@@ -6,6 +6,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 const SHARE_EMOJI = { o1: '🟦', ologn: '🟩', onlogn: '🟨', on2: '🟧', o2n: '🟥', onfact: '⬛', invalid: '⬜' };
 const COLLISIONS = { o1: 0, ologn: 1, onlogn: 2, on2: 3, o2n: 5, onfact: 8, invalid: 0 };
+const TIER_ORDER = ['o1', 'ologn', 'onlogn', 'on2', 'o2n', 'onfact'];
 
 let cfg = null;
 let status = null;
@@ -13,7 +14,8 @@ let current = null;      // current question from the server
 let deadline = 0;        // performance.now() when time runs out
 let timerRaf = 0;
 let submitting = false;
-const seenTiers = [];    // tiers this session, for the progress dots
+let tries = [];          // wrong answers on the current prompt
+const seenTiers = [];    // tiers this session, for the progress pins
 
 async function api(method, url, body) {
   const res = await fetch(url, {
@@ -43,10 +45,68 @@ function show(view) {
 
 const tierById = (id) => cfg.tiers.find((t) => t.id === id) || cfg.tiers[cfg.tiers.length - 1];
 
-// ---------- complexity chart ----------
+// ---------- board art: the HX-7000 chip ----------
+
+function drawBoard(svg) {
+  const W = svg.clientWidth || 500;
+  const H = svg.clientHeight || 400;
+  const cw = Math.min(W * 0.42, 230);
+  const ch = Math.min(H * 0.78, 300);
+  const cx = W * 0.55 - cw / 2;
+  const cy = (H - ch) / 2;
+  const pitch = ch / 8;
+  let out = '';
+  // traces from each pin to the board edges, with vias
+  for (let i = 0; i < 7; i++) {
+    const y = cy + pitch * (i + 1);
+    const lx = cx - 14;
+    const rx = cx + cw + 14;
+    const bendL = 26 + (i % 3) * 14;
+    const yL = y + (i - 3) * 6;
+    out += `<path d="M${lx} ${y} H${lx - bendL} L${lx - bendL - 18} ${yL} H0" fill="none" stroke="var(--copper)" stroke-width="3" opacity=".85"/>`;
+    out += `<circle cx="${lx - bendL - 18}" cy="${yL}" r="4.5" fill="var(--gold)" stroke="#0b2a1c" stroke-width="2"/>`;
+    const bendR = 22 + ((6 - i) % 3) * 16;
+    const yR = y - (i - 3) * 8;
+    out += `<path d="M${rx} ${y} H${rx + bendR} L${rx + bendR + 18} ${yR} H${W}" fill="none" stroke="var(--copper)" stroke-width="3" opacity=".85"/>`;
+    if (i % 2 === 0) out += `<circle cx="${rx + bendR + 18}" cy="${yR}" r="4.5" fill="var(--gold)" stroke="#0b2a1c" stroke-width="2"/>`;
+  }
+  // pins
+  for (let i = 0; i < 7; i++) {
+    const y = cy + pitch * (i + 1);
+    const tier = seenTiers[i];
+    const fill = tier ? `var(--t-${tier})` : '#c9ccd0';
+    out += `<rect x="${cx - 16}" y="${y - 5}" width="18" height="10" rx="1.5" fill="${fill}"/>`;
+    out += `<rect x="${cx + cw - 2}" y="${y - 5}" width="18" height="10" rx="1.5" fill="#c9ccd0"/>`;
+    out += `<text x="${cx + 12}" y="${y + 4}" font-family="IBM Plex Mono, monospace" font-size="10" fill="#7d858a">${i + 1}</text>`;
+    out += `<text x="${cx + cw - 12}" y="${y + 4}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#7d858a">${14 - i}</text>`;
+  }
+  // package
+  out += `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="6" fill="url(#chipG)" stroke="#000" stroke-width="2"/>`;
+  out += `<path d="M${cx + cw / 2 - 14} ${cy} a14 14 0 0 0 28 0" fill="#0c0d0e"/>`;
+  out += `<circle cx="${cx + 22}" cy="${cy + 24}" r="5" fill="#0c0d0e"/>`;
+  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 - 10}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-weight="700" font-size="${Math.round(cw / 7.5)}" fill="#d7dadc">HX-7000</text>`;
+  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 + 16}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="${Math.round(cw / 15)}" fill="#8b9296">HASHILLION</text>`;
+  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 + 36}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="${Math.round(cw / 17)}" fill="#6b7276">${esc(status ? `DIVE ${String(status.number).padStart(4, '0')}` : '')}</text>`;
+  // silkscreen around it
+  out += `<rect x="${cx - 26}" y="${cy - 14}" width="${cw + 52}" height="${ch + 28}" rx="4" fill="none" stroke="var(--silk-faint)" stroke-width="1.5"/>`;
+  out += `<text x="${cx - 26}" y="${cy - 22}" font-family="IBM Plex Mono, monospace" font-size="13" fill="var(--silk-dim)">U1</text>`;
+  out += `<text x="${cx + cw + 26}" y="${cy + ch + 32}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--silk-dim)">7 PROMPTS · 25s/PIN</text>`;
+  // decoupling capacitor and an LED
+  const capX = cx + cw + 40;
+  const capY = cy + 6;
+  out += `<rect x="${capX}" y="${capY}" width="26" height="12" rx="2" fill="#b98d4e" stroke="#000"/><rect x="${capX - 4}" y="${capY}" width="6" height="12" fill="#ccd0d2"/><rect x="${capX + 24}" y="${capY}" width="6" height="12" fill="#ccd0d2"/>`;
+  out += `<text x="${capX + 13}" y="${capY - 6}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--silk-dim)">C1</text>`;
+  const ledX = cx - 46;
+  const ledY = cy + ch + 4;
+  out += `<circle cx="${ledX}" cy="${ledY}" r="12" fill="var(--t-o1)" opacity=".25"/><circle cx="${ledX}" cy="${ledY}" r="7" fill="var(--t-o1)" stroke="#000"/><circle cx="${ledX - 2}" cy="${ledY - 2}" r="2" fill="#fff" opacity=".8"/>`;
+  out += `<text x="${ledX}" y="${ledY + 24}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--silk-dim)">O(1)</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = `<defs><linearGradient id="chipG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e31"/><stop offset="1" stop-color="#121415"/></linearGradient></defs>${out}`;
+}
+
+// ---------- oscilloscope ----------
 
 function lgamma(x) {
-  // Lanczos approximation, good enough for drawing n!
   const g = 7;
   const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
     -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
@@ -67,95 +127,73 @@ const CURVES = [
   { id: 'o1', label: 'O(1)', f: () => 1 },
 ];
 
-/** Draw the six curves into an svg at its real pixel size. */
-function drawChart(svg, { highlight = null, labels = true } = {}) {
+let scopeTier = null;
+function drawScope(svg) {
   const W = svg.clientWidth || 400;
-  const H = svg.clientHeight || 300;
-  const narrow = W < 300;
-  const m = labels ? { t: narrow ? 30 : 38, r: narrow ? 64 : 86, b: 14, l: 14 } : { t: 6, r: 6, b: 6, l: 6 };
-  const pw = W - m.l - m.r;
-  const ph = H - m.t - m.b;
+  const H = svg.clientHeight || 280;
   const N0 = 1;
   const N1 = 8;
   const YMAX = 40;
-  const X = (n) => m.l + ((n - N0) / (N1 - N0)) * pw;
-  const Y = (v) => m.t + ph - (Math.min(v, YMAX) / YMAX) * ph;
-  const color = (id) => `var(--t-${id})`;
+  const pad = 10;
+  const X = (n) => pad + ((n - N0) / (N1 - N0)) * (W - pad * 2);
+  const Y = (v) => H - pad - (Math.min(v, YMAX) / YMAX) * (H - pad * 2);
   let out = '';
-  // axes
-  out += `<line x1="${m.l}" y1="${m.t + ph}" x2="${m.l + pw}" y2="${m.t + ph}" stroke="var(--ink)" stroke-width="1.5"/>`;
-  out += `<line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${m.t + ph}" stroke="var(--ink)" stroke-width="1.5"/>`;
-  const ends = [];
+  for (let i = 0; i <= 10; i++) {
+    const x = (W / 10) * i;
+    out += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="rgba(120,255,190,${i === 5 ? 0.18 : 0.08})"/>`;
+  }
+  for (let i = 0; i <= 8; i++) {
+    const y = (H / 8) * i;
+    out += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="rgba(120,255,190,${i === 4 ? 0.18 : 0.08})"/>`;
+  }
   for (const c of CURVES) {
     const pts = [];
-    let end = null;
-    for (let i = 0; i <= 120; i++) {
-      const n = N0 + ((N1 - N0) * i) / 120;
+    for (let i = 0; i <= 140; i++) {
+      const n = N0 + ((N1 - N0) * i) / 140;
       const v = c.f(n);
       pts.push(`${X(n).toFixed(1)},${Y(v).toFixed(1)}`);
-      if (v >= YMAX) { end = { x: X(n), y: Y(YMAX), top: true }; break; }
+      if (v >= YMAX) break;
     }
-    if (!end) end = { x: X(N1), y: Y(c.f(N1)), top: false };
-    const on = !highlight || highlight === c.id;
-    const w = highlight === c.id ? 5 : highlight ? 2 : 3;
-    out += `<polyline points="${pts.join(' ')}" fill="none" stroke="${color(c.id)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${on ? 1 : 0.28}"/>`;
-    if (highlight === c.id) out += `<circle cx="${end.x}" cy="${end.y}" r="6" fill="${color(c.id)}"/>`;
-    ends.push({ ...end, c, on });
-  }
-  if (labels) {
-    const size = narrow ? 11 : 13;
-    // Labels of curves leaving through the top: two alternating rows above the plot.
-    ends.filter((e) => e.top).sort((a, b) => a.x - b.x).forEach((e, i) => {
-      const y = m.t - 8 - (i % 2) * (size + 4);
-      out += `<text x="${e.x}" y="${y}" text-anchor="middle" font-family="var(--mono)" font-weight="700" font-size="${size}" fill="${color(e.c.id)}" opacity="${e.on ? 1 : 0.4}">${e.c.label}</text>`;
-    });
-    // Labels on the right, pushed apart so they never overlap.
-    const right = ends.filter((e) => !e.top).sort((a, b) => a.y - b.y);
-    for (let i = 1; i < right.length; i++) right[i].ly = Math.max(right[i].y, (right[i - 1].ly ?? right[i - 1].y) + size + 4);
-    right[0] && (right[0].ly = right[0].y);
-    const bottom = m.t + ph + 4;
-    for (let i = right.length - 1; i >= 0; i--) {
-      const max = i === right.length - 1 ? bottom : right[i + 1].ly - size - 4;
-      right[i].ly = Math.min(right[i].ly, max);
-    }
-    for (const e of right) {
-      out += `<text x="${m.l + pw + 8}" y="${e.ly + size * 0.35}" font-family="var(--mono)" font-weight="700" font-size="${size}" fill="${color(e.c.id)}" opacity="${e.on ? 1 : 0.4}">${e.c.label}</text>`;
-    }
+    const on = scopeTier === c.id;
+    const col = `var(--t-${c.id})`;
+    if (on) out += `<polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="9" opacity=".22" stroke-linecap="round"/>`;
+    out += `<polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="${on ? 3.2 : 1.6}" opacity="${!scopeTier || on ? 1 : 0.22}" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = out;
 }
 
-const heroRo = new ResizeObserver(() => drawChart($('heroChart')));
-let miniTier = null;
-const miniRo = new ResizeObserver(() => drawChart($('miniChart'), { highlight: miniTier, labels: false }));
+const boardRo = new ResizeObserver(() => drawBoard($('boardArt')));
+const scopeRo = new ResizeObserver(() => drawScope($('scopeSvg')));
 
 // ---------- home ----------
 
 function renderLegend() {
   $('legend').innerHTML = cfg.tiers.map((t) => `
-    <div class="legend-row t-${esc(t.id)}">
-      <span class="tier-badge">${esc(t.name)}</span>
+    <div class="led-cell t-${esc(t.id)}">
+      <span class="led ${t.id === 'invalid' ? 'off' : ''}"></span>
+      <b>${esc(t.name)}</b>
       <span>${esc(t.label.split(':')[1]?.trim() || t.label)}</span>
-      <span class="pts">${t.points}</span>
+      <span class="pts">${t.points} pts</span>
     </div>`).join('');
 }
 
 function renderHome() {
-  $('diveNo').textContent = `Dive #${status.number}`;
-  $('topDate').textContent = new Date(`${status.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  $('diveNo').textContent = `DIVE #${status.number}`;
+  $('topDate').textContent = new Date(`${status.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase();
   const btn = $('startBtn');
   btn.disabled = false;
   if (status.finished) {
-    btn.textContent = 'See your results';
+    $('startText').textContent = 'See your results';
     $('startNote').textContent = 'You finished today\'s dive.';
   } else if (status.started) {
-    btn.textContent = `Continue at prompt ${status.position + 1}`;
+    $('startText').textContent = `Continue at prompt ${status.position + 1}`;
     $('startNote').textContent = 'The clock kept running while you were away.';
   } else {
-    btn.textContent = 'Start today\'s dive';
+    $('startText').textContent = 'Start today\'s dive';
     $('startNote').textContent = '';
   }
+  drawBoard($('boardArt'));
 }
 
 $('startBtn').addEventListener('click', () => {
@@ -165,12 +203,27 @@ $('startBtn').addEventListener('click', () => {
 
 // ---------- play ----------
 
-function renderDots(position) {
-  $('dots').innerHTML = Array.from({ length: cfg.diveLength }, (_, i) => {
+function renderPins(position) {
+  $('pins').innerHTML = Array.from({ length: cfg.diveLength }, (_, i) => {
     const tier = seenTiers[i];
-    const cls = i < position ? `dot done ${tier ? `t-${tier}` : ''}` : i === position ? 'dot now' : 'dot';
-    return `<span class="${cls}"></span>`;
+    const cls = i < position ? `pin done t-${tier || 'invalid'}` : i === position ? 'pin now' : 'pin';
+    return `<span class="${cls}"><span class="pad"></span><span class="silk">${i + 1}</span></span>`;
   }).join('');
+}
+
+function renderTimerLeds() {
+  $('timer').innerHTML = Array.from({ length: cfg.secondsPerQuestion }, () => '<span class="led"></span>').join('');
+}
+
+function renderTries() {
+  $('tries').innerHTML = tries.map((t) => `<span class="chip">${esc(t)}</span>`).join('');
+}
+
+function lcd(line, isError = false) {
+  $('lcdLine2').textContent = line;
+  const box = $('lcd');
+  box.classList.remove('err');
+  if (isError) { void box.offsetWidth; box.classList.add('err'); }
 }
 
 async function nextQuestion() {
@@ -179,11 +232,14 @@ async function nextQuestion() {
     if (q.finished) return loadResults();
     current = q;
     show('play');
-    $('qNum').textContent = `${q.position + 1} / ${q.total}`;
-    $('qCat').textContent = q.category;
+    $('qRef').textContent = `U1 · PROMPT ${q.position + 1}/${q.total}`;
+    $('qCat').textContent = q.category.toUpperCase();
+    $('qDiff').textContent = q.difficulty;
     $('qPrompt').textContent = q.prompt;
-    $('score').textContent = `${q.score} pts`;
-    renderDots(q.position);
+    $('score').textContent = q.score;
+    renderPins(q.position);
+    tries = [];
+    renderTries();
     $('askArea').classList.remove('hidden');
     $('revealArea').classList.add('hidden');
     const input = $('answerInput');
@@ -191,6 +247,7 @@ async function nextQuestion() {
     input.disabled = false;
     $('submitBtn').disabled = false;
     submitting = false;
+    lcd('READY');
     input.focus();
     deadline = performance.now() + q.secondsLeft * 1000;
     cancelAnimationFrame(timerRaf);
@@ -200,33 +257,61 @@ async function nextQuestion() {
   }
 }
 
+let lastLit = -1;
 function tick() {
   const left = Math.max(0, (deadline - performance.now()) / 1000);
-  $('timerBar').style.transform = `scaleX(${left / cfg.secondsPerQuestion})`;
+  const lit = Math.ceil(left);
+  if (lit !== lastLit) {
+    lastLit = lit;
+    const color = left <= 5 ? 'var(--t-onfact)' : left <= 10 ? 'var(--t-on2)' : 'var(--t-ologn)';
+    [...$('timer').children].forEach((led, i) => {
+      const on = i < lit;
+      led.classList.toggle('off', !on);
+      led.style.setProperty('--t', color);
+    });
+  }
   $('timerText').textContent = `${left.toFixed(1)} s`;
-  $('timer').classList.toggle('low', left < 6);
   if (left <= 0) return submit(true);
   timerRaf = requestAnimationFrame(tick);
 }
 
 async function submit(timeout = false) {
-  if (submitting || !current) return;
-  const answer = timeout ? '' : $('answerInput').value.trim();
-  if (!timeout && !answer) { $('answerInput').focus(); return; }
+  if (!current) return;
+  if (submitting) { if (timeout) setTimeout(() => submit(true), 250); return; }
+  const input = $('answerInput');
+  const answer = timeout ? '' : input.value.trim();
+  if (!timeout && !answer) { input.focus(); return; }
+  if (!timeout && tries.some((t) => t.toLowerCase() === answer.toLowerCase())) {
+    lcd(`ERR: already tried "${answer}"`, true);
+    input.select();
+    return;
+  }
   submitting = true;
-  cancelAnimationFrame(timerRaf);
-  $('answerInput').disabled = true;
+  if (timeout) cancelAnimationFrame(timerRaf);
   $('submitBtn').disabled = true;
+  lcd(timeout ? 'TIME UP' : 'HASHING…');
   try {
     const r = await api('POST', '/api/play/answer', { position: current.position, answer });
+    if (r.retry) {
+      submitting = false;
+      tries.push(answer);
+      renderTries();
+      lcd(`ERR: "${answer}" not accepted. Try again`, true);
+      input.value = '';
+      $('submitBtn').disabled = false;
+      input.focus();
+      if (performance.now() >= deadline) submit(true);
+      return;
+    }
+    cancelAnimationFrame(timerRaf);
     seenTiers[current.position] = r.tier;
     reveal(r, answer);
   } catch (err) {
+    submitting = false;
+    $('submitBtn').disabled = false;
     if (err.data?.stale || err.data?.finished) return nextQuestion();
     toast(err.message);
-    submitting = false;
-    $('answerInput').disabled = false;
-    $('submitBtn').disabled = false;
+    if (timeout) setTimeout(() => submit(true), 1000);
   }
 }
 
@@ -234,25 +319,26 @@ function reveal(r, typed) {
   const tier = tierById(r.tier);
   $('askArea').classList.add('hidden');
   $('revealArea').classList.remove('hidden');
-  const box = $('reveal');
-  box.className = `reveal t-${tier.id}`;
-  const big = $('rTier');
-  big.textContent = r.timedOut ? 'Timeout' : tier.name;
+  $('verdict').className = `verdict t-${tier.id}`;
+  const big = $('vTier');
+  big.textContent = tier.name;
   big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop');
-  $('rPoints').textContent = `+${r.points} pts`;
-  $('rLabel').textContent = r.timedOut ? 'Time ran out before you answered.' : tier.label;
-  if (r.matched) {
-    const same = r.matched.toLowerCase() === typed.toLowerCase();
-    $('rYours').innerHTML = `You said <b class="mono">${esc(typed)}</b>${same ? '' : ` → counted as <b class="mono">${esc(r.matched)}</b>`}${r.sharePct != null ? ` · about ${esc(r.sharePct)}% of players` : ''}`;
+  $('vPts').textContent = `+${r.points} pts`;
+  if (r.timedOut) {
+    $('vLabel').textContent = tries.length ? `Time ran out. You tried ${tries.length} answer${tries.length === 1 ? '' : 's'} that weren't accepted.` : 'Time ran out before you answered.';
+    $('vYours').textContent = '';
   } else {
-    $('rYours').innerHTML = typed ? `<b class="mono">${esc(typed)}</b> isn't on the accepted list.` : '';
+    $('vLabel').textContent = tier.label;
+    const same = r.matched && r.matched.toLowerCase() === typed.toLowerCase();
+    $('vYours').innerHTML = `You said <b>${esc(typed)}</b>${same || !r.matched ? '' : ` (counted as <b>${esc(r.matched)}</b>)`}${r.sharePct != null ? ` · about ${esc(r.sharePct)}% of players` : ''}`;
   }
-  $('rPopular').textContent = r.popular?.length ? `Most common: ${r.popular.join(', ')}` : '';
-  $('score').textContent = `${r.score} pts`;
-  renderDots(current.position + 1);
-  miniTier = r.tier === 'invalid' ? null : r.tier;
-  drawChart($('miniChart'), { highlight: miniTier, labels: false });
-  $('nextBtn').textContent = r.finished ? 'See results →' : 'Next prompt →';
+  $('vPop').textContent = r.popular?.length ? `Most common: ${r.popular.join(', ')}` : '';
+  $('score').textContent = r.score;
+  $('scopeCh').textContent = `CH1 ${tier.id === 'invalid' ? 'NO SIGNAL' : tier.name}`;
+  renderPins(current.position + 1);
+  scopeTier = tier.id === 'invalid' ? null : tier.id;
+  drawScope($('scopeSvg'));
+  $('nextBtn').textContent = r.finished ? 'See your hash table →' : 'Next prompt →';
   $('nextBtn').focus();
 }
 
@@ -267,6 +353,7 @@ async function loadResults() {
   try {
     const r = await api('GET', '/api/play/results');
     lastResults = r;
+    r.questions.forEach((q, i) => { seenTiers[i] = q.tier; });
     renderResults(r);
     show('results');
   } catch (err) {
@@ -274,48 +361,105 @@ async function loadResults() {
   }
 }
 
+const GND = '<svg viewBox="0 0 22 20" aria-hidden="true"><path d="M11 0v8M3 8h16M6 12h10M9 16h4" stroke="var(--silk-dim)" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+
 function renderResults(r) {
-  $('resDive').textContent = `Dive #${r.number} · ${r.date}`;
+  $('resDive').textContent = `DIVE #${r.number} · ${r.date}`;
   $('resLevel').textContent = r.level;
   $('resScore').innerHTML = `${r.score}<small>/${r.max}</small>`;
   const best = r.questions.reduce((a, q) => (q.points > a.points ? q : a), r.questions[0]);
+  const o1 = r.questions.filter((q) => q.tier === 'o1').length;
   $('resSub').innerHTML = [
     `<span class="chip">${r.players} player${r.players === 1 ? '' : 's'} today</span>`,
-    r.players > 1 ? `<span class="chip">Better than ${r.percentile}% of players</span>` : '',
-    best && best.points > 0 ? `<span class="chip">Best pick: <b class="mono">${esc(best.yourAnswer)}</b></span>` : '',
+    r.players > 1 ? `<span class="chip">beat ${r.percentile}% of players</span>` : '',
+    o1 ? `<span class="chip t-o1" style="color:var(--t-o1);border-color:var(--t-o1)">${o1}× O(1)</span>` : '',
+    best && best.points > 0 ? `<span class="chip">best pick: ${esc(best.matched || best.yourAnswer)}</span>` : '',
   ].join('');
-  $('buckets').innerHTML = r.questions.map((q, i) => {
+
+  const slots = r.questions.map((_, i) => `
+    <div class="slot"><span><b>[${i}]</b><span class="addr">0x${(i * 8).toString(16).padStart(2, '0').toUpperCase()}</span></span><span class="ptr"></span></div>`).join('');
+  const rows = r.questions.map((q, i) => {
     const tier = tierById(q.tier);
     const ghosts = COLLISIONS[q.tier] || 0;
-    const chain = q.yourAnswer
-      ? `<span class="entry"><span>${esc(q.yourAnswer)}</span></span>`
-      : '<span class="entry"><span>timeout</span></span>';
-    const coll = q.tier === 'o1'
-      ? '<span class="no-coll">no collisions</span>'
-      : Array.from({ length: ghosts }, () => '<span class="arrow">→</span><span class="ghost"></span>').join('');
-    const popular = q.popular.map((p) => `
-      <div class="bar-row"><span class="bar" style="--w:${Math.min(100, p.pct * 2)}%">${esc(p.answer)}</span><span class="pct">${esc(p.pct)}%</span></div>`).join('');
-    const rare = q.rare.length ? q.rare.map((a) => `<span class="chip mono">${esc(a)}</span>`).join('') : '<span class="muted">None yet</span>';
+    const shown = Math.min(ghosts, window.innerWidth < 640 ? 2 : 4);
+    let chain;
+    if (q.tier === 'invalid') {
+      chain = `<span class="node t-invalid"><span class="val">${q.yourAnswer ? esc(q.yourAnswer) : 'timeout'}</span><span class="nx"></span></span><span class="wire"></span><span class="gnd">${GND}<span>SEGFAULT</span></span>`;
+    } else {
+      chain = `<span class="node t-${esc(tier.id)}"><span class="val">${esc(q.matched || q.yourAnswer)}</span><span class="nx"></span></span>`;
+      for (let g = 0; g < shown; g++) chain += '<span class="wire"></span><span class="ghost" title="another player"></span>';
+      if (ghosts > shown) chain += `<span class="more-n">+${ghosts - shown}</span>`;
+      chain += `<span class="wire"></span><span class="gnd">${GND}<span>${ghosts ? 'NULL' : 'NO COLLISION'}</span></span>`;
+    }
     return `
-      <div class="bucket t-${esc(tier.id)}">
-        <div class="idx">[${i}]</div>
-        <div class="body panel">
-          <p class="b-prompt">${esc(q.prompt)}</p>
-          <div class="chain">${chain}${coll}
-            <span class="b-right"><span class="tier-badge">${esc(tier.name)}</span><span class="b-pts">${q.points}</span></span>
-          </div>
-          <details class="more">
-            <summary>Answers for this prompt (${q.totalAnswers} accepted)</summary>
-            <div class="more-grid">
-              <div><h4>Most common</h4>${popular}</div>
-              <div><h4>Rare answers you could have said</h4><div class="rare-list">${rare}</div></div>
-            </div>
-          </details>
-        </div>
-      </div>`;
+      <button class="row" data-q="${i}" aria-label="Show all answers for: ${esc(q.prompt)}">
+        <span class="row-prompt"><span>${esc(q.prompt)}</span><span class="more">${q.totalAnswers} answers ›</span></span>
+        <span class="chain">${chain}</span>
+        <span class="row-score t-${esc(tier.id)}"><span class="tier-badge">${esc(tier.name)}</span><span class="p">${q.points}</span></span>
+      </button>`;
   }).join('');
+  $('ht').innerHTML = `<div class="ht-array">${slots}</div>${rows}`;
   startCountdown();
 }
+
+$('ht').addEventListener('click', (e) => {
+  const row = e.target.closest('[data-q]');
+  if (row) openSheet(Number(row.dataset.q));
+});
+
+// ---------- answer sheet ----------
+
+let sheetQ = null;
+let lastFocus = null;
+
+function openSheet(i) {
+  sheetQ = lastResults.questions[i];
+  lastFocus = document.activeElement;
+  $('sheetRef').textContent = `BUCKET [${i}] · ${sheetQ.category.toUpperCase()}`;
+  $('sheetTitle').textContent = sheetQ.prompt;
+  const counts = Object.fromEntries(TIER_ORDER.map((t) => [t, 0]));
+  for (const a of sheetQ.all) counts[a.tier] = (counts[a.tier] || 0) + 1;
+  $('sheetSum').innerHTML = TIER_ORDER.map((t) => `<span class="tier-badge t-${t}">${esc(tierById(t).name)} <span class="muted">${counts[t]}</span></span>`).join('');
+  $('sheetSearch').value = '';
+  renderSheetList();
+  $('sheet').classList.remove('hidden');
+  $('sheetBg').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  $('sheetClose').focus();
+}
+
+function renderSheetList() {
+  const term = $('sheetSearch').value.trim().toLowerCase();
+  const list = sheetQ.all.filter((a) => !term || a.answer.toLowerCase().includes(term) || (a.info || '').toLowerCase().includes(term));
+  if (!list.length) { $('sheetList').innerHTML = '<p class="muted">No accepted answer matches that.</p>'; return; }
+  // Rarest (best) first.
+  $('sheetList').innerHTML = TIER_ORDER.map((t) => {
+    const items = list.filter((a) => a.tier === t);
+    if (!items.length) return '';
+    const tier = tierById(t);
+    return `
+      <section class="tier-group t-${t}">
+        <h3><span class="tier-badge">${esc(tier.name)}</span><span class="silk">${tier.points} pts · ${items.length}</span></h3>
+        ${items.map((a) => `
+          <div class="ans ${a.mine ? 'mine' : ''}">
+            <span class="nm">${esc(a.answer)}</span><span class="pct">${a.pct < 0.1 ? '<0.1' : esc(a.pct)}%</span>
+            ${a.info ? `<span class="info">${esc(a.info)}</span>` : ''}
+          </div>`).join('')}
+      </section>`;
+  }).join('');
+}
+
+function closeSheet() {
+  $('sheet').classList.add('hidden');
+  $('sheetBg').classList.add('hidden');
+  document.body.style.overflow = '';
+  lastFocus?.focus();
+}
+
+$('sheetSearch').addEventListener('input', renderSheetList);
+$('sheetClose').addEventListener('click', closeSheet);
+$('sheetBg').addEventListener('click', closeSheet);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').classList.contains('hidden')) closeSheet(); });
 
 function shareText(r) {
   const squares = r.questions.map((q) => SHARE_EMOJI[q.tier] || '⬜').join('');
@@ -324,9 +468,8 @@ function shareText(r) {
 
 $('shareBtn').addEventListener('click', async () => {
   if (!lastResults) return;
-  const text = shareText(lastResults);
   try {
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(shareText(lastResults));
     toast('Result copied, paste it anywhere');
   } catch {
     toast('Could not copy, select the text instead');
@@ -344,7 +487,7 @@ function startCountdown() {
     const h = Math.floor(left / 3600);
     const m = Math.floor((left % 3600) / 60);
     const s = left % 60;
-    $('countdown').textContent = `Next dive in ${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+    $('countdown').textContent = `next dive in ${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
   };
   update();
   countdownTimer = setInterval(update, 1000);
@@ -357,14 +500,15 @@ function startCountdown() {
     cfg = await api('GET', '/api/config');
     document.title = cfg.gameName;
     $('brand').textContent = cfg.gameName;
-    $('footName').textContent = cfg.gameName;
+    $('footName').textContent = cfg.gameName.toUpperCase();
     renderLegend();
-    heroRo.observe($('heroChart'));
-    miniRo.observe($('miniChart'));
+    renderTimerLeds();
+    boardRo.observe($('boardArt'));
+    scopeRo.observe($('scopeSvg'));
     status = await api('GET', '/api/today');
     renderHome();
   } catch (err) {
-    $('startBtn').textContent = 'Unavailable';
+    $('startText').textContent = 'Unavailable';
     $('startNote').textContent = err.message;
   }
 })();

@@ -22,7 +22,10 @@ Rules:
 
 const SCHEMA_HINT = `Reply with ONLY a JSON array, no prose, in this exact shape:
 [{"prompt":"Name a ...","category":"Algorithms","difficulty":"easy|medium|hard",
-  "answers":[{"answer":"Quicksort","aliases":["quick sort"],"weight":40}]}]`;
+  "answers":[{"answer":"Quicksort","aliases":["quick sort"],"weight":40},
+    {"answer":"Stalin sort","aliases":["dropsort"],"weight":0.5,
+     "info":"A joke algorithm that 'sorts' by deleting every element that is out of order."}]}]
+Give every rare answer (weight under 2) an "info": one plain sentence saying what it is.`;
 
 /** Send one message to Claude and return the text of the reply. */
 async function askClaude(user, system = SYSTEM) {
@@ -127,7 +130,8 @@ function sanitizeQuestion(input) {
       .filter(Boolean)
       .slice(0, 10);
     const weight = Math.max(0.1, Math.min(100, Number(a.weight) || 1));
-    answers.push({ answer, aliases, weight });
+    const info = String(a.info || '').trim().slice(0, 240);
+    answers.push(info ? { answer, aliases, weight, info } : { answer, aliases, weight });
   }
   if (answers.length < 3) throw new Error(`"${prompt}" needs at least 3 accepted answers`);
   const difficulty = ['easy', 'medium', 'hard'].includes(input.difficulty) ? input.difficulty : 'medium';

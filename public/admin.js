@@ -35,15 +35,20 @@ const qById = (id) => questions.find((x) => x.id === id);
 const addDays = (date, n) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const niceDate = (date) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
-/** "Answer|alias|alias:weight" per line <-> answers array */
+/** "Answer|alias|alias:weight # explanation" per line <-> answers array */
 function answersToText(answers) {
-  return answers.map((a) => `${[a.answer, ...(a.aliases || [])].join('|')}:${+a.weight.toFixed(2)}`).join('\n');
+  return answers.map((a) => `${[a.answer, ...(a.aliases || [])].join('|')}:${+Number(a.weight).toFixed(2)}${a.info ? ` # ${a.info}` : ''}`).join('\n');
 }
 function textToAnswers(text) {
   return text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
-    const m = line.match(/^(.*?)(?::\s*([0-9]*\.?[0-9]+))?$/);
-    const [answer, ...aliases] = m[1].split('|').map((s) => s.trim()).filter(Boolean);
-    return { answer, aliases, weight: m[2] ? Number(m[2]) : 1 };
+    const hash = line.indexOf(' # ');
+    const info = hash >= 0 ? line.slice(hash + 3).trim() : '';
+    const body = hash >= 0 ? line.slice(0, hash) : line;
+    const m = body.match(/^(.*?)(?::\s*([0-9]*\.?[0-9]+))?$/);
+    const [answer, ...aliases] = m[1].split('|').map((x) => x.trim()).filter(Boolean);
+    const out = { answer, aliases, weight: m[2] ? Number(m[2]) : 1 };
+    if (info) out.info = info;
+    return out;
   }).filter((a) => a.answer);
 }
 
@@ -63,7 +68,7 @@ async function boot() {
   $('app').classList.remove('hidden');
   $('logoutBtn').classList.remove('hidden');
   $('noKey').classList.toggle('hidden', me.canGenerate);
-  $('genBtn').disabled = !me.canGenerate;
+  $('genForm').classList.toggle('hidden', !me.canGenerate);
   $('jumpDate').value = me.today;
   $('statsDate').value = me.today;
   await Promise.all([loadQuestions(), loadDives(), loadUnrec()]);
@@ -302,7 +307,7 @@ function openQuestionForm(q) {
         </select></label>
       </div>
       <label>Accepted answers <textarea name="answers" required placeholder="Quicksort|quick sort:40&#10;Merge sort:30&#10;Bogosort:2">${esc(q ? answersToText(q.answers) : '')}</textarea></label>
-      <p class="hint">One answer per line: <span class="mono">Answer|alias|alias:weight</span>. Aliases are other spellings that count as the same answer. Weight guesses how often players say it (100 = everyone, 1 = experts only); it sets the scores until enough people have played.${q?.uses ? ' This question has been played, so keep existing lines in place and add new answers at the end.' : ''}</p>
+      <p class="hint">One answer per line: <span class="mono">Answer|alias|alias:weight # explanation</span>. The explanation is optional and shown to players in the answer list. Aliases are other spellings that count as the same answer. Weight guesses how often players say it (100 = everyone, 1 = experts only); it sets the scores until enough people have played.${q?.uses ? ' This question has been played, so keep existing lines in place and add new answers at the end.' : ''}</p>
       <div class="row">
         <button class="btn" type="submit">${q ? 'Save changes' : 'Add to bank'}</button>
         <button class="btn ghost" type="button" id="cancelQ">Cancel</button>
@@ -340,7 +345,35 @@ function openQuestionForm(q) {
   });
 }
 
-// ---------- generate ----------
+// ---------- add questions via a Claude chat ----------
+
+$('copyPrompt').addEventListener('click', async () => {
+  const r = await api('POST', '/api/admin/chat-prompt', {
+    topic: $('chatTopic').value, difficulty: $('chatDiff').value, count: Number($('chatCount').value) || 5,
+  });
+  try {
+    await navigator.clipboard.writeText(r.text);
+    toast('Prompt copied. Paste it into a Claude chat');
+  } catch {
+    const out = $('promptOut');
+    out.value = r.text;
+    out.classList.remove('hidden');
+    out.select();
+    toast('Select the prompt below and copy it');
+  }
+});
+
+$('readReply').addEventListener('click', async () => {
+  try {
+    const r = await api('POST', '/api/admin/import', { text: $('chatReply').value });
+    generated = r.questions.map((q) => ({ ...q, keep: true }));
+    renderGenerated();
+    toast(`${generated.length} questions ready for review${r.skipped.length ? `, ${r.skipped.length} skipped` : ''}`);
+    $('genResults').scrollIntoView({ behavior: 'smooth' });
+  } catch (err) { toast(err.message); }
+});
+
+// ---------- generate (with an API key) ----------
 
 $('genForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -360,7 +393,7 @@ $('genForm').addEventListener('submit', async (e) => {
     $('genStatus').textContent = '';
     toast(err.message);
   } finally {
-    btn.disabled = !me.canGenerate;
+    btn.disabled = false;
   }
 });
 
@@ -398,6 +431,7 @@ $('genSave').addEventListener('click', async () => {
     generated = [];
     renderGenerated();
     $('genStatus').textContent = '';
+    $('chatReply').value = '';
     loadQuestions();
   } catch (err) { toast(err.message); }
 });
