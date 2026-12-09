@@ -89,18 +89,7 @@ function drawBoard(svg) {
   out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 + 16}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="${Math.round(cw / 15)}" fill="#8b9296">HASHILLION</text>`;
   out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 + 36}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="${Math.round(cw / 17)}" fill="#6b7276">${esc(status ? `DIVE ${String(status.number).padStart(4, '0')}` : '')}</text>`;
   // silkscreen around it
-  out += `<rect x="${cx - 26}" y="${cy - 14}" width="${cw + 52}" height="${ch + 28}" rx="4" fill="none" stroke="var(--silk-faint)" stroke-width="1.5"/>`;
-  out += `<text x="${cx - 26}" y="${cy - 22}" font-family="IBM Plex Mono, monospace" font-size="13" fill="var(--silk-dim)">U1</text>`;
-  out += `<text x="${cx + cw + 26}" y="${cy + ch + 32}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--silk-dim)">7 PROMPTS · 25s/PIN</text>`;
-  // decoupling capacitor and an LED
-  const capX = cx + cw + 40;
-  const capY = cy + 6;
-  out += `<rect x="${capX}" y="${capY}" width="26" height="12" rx="2" fill="#b98d4e" stroke="#000"/><rect x="${capX - 4}" y="${capY}" width="6" height="12" fill="#ccd0d2"/><rect x="${capX + 24}" y="${capY}" width="6" height="12" fill="#ccd0d2"/>`;
-  out += `<text x="${capX + 13}" y="${capY - 6}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--silk-dim)">C1</text>`;
-  const ledX = cx - 46;
-  const ledY = cy + ch + 4;
-  out += `<circle cx="${ledX}" cy="${ledY}" r="12" fill="var(--t-o1)" opacity=".25"/><circle cx="${ledX}" cy="${ledY}" r="7" fill="var(--t-o1)" stroke="#000"/><circle cx="${ledX - 2}" cy="${ledY - 2}" r="2" fill="#fff" opacity=".8"/>`;
-  out += `<text x="${ledX}" y="${ledY + 24}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--silk-dim)">O(1)</text>`;
+
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = `<defs><linearGradient id="chipG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e31"/><stop offset="1" stop-color="#121415"/></linearGradient></defs>${out}`;
 }
@@ -180,8 +169,8 @@ function renderLegend() {
 }
 
 function renderHome() {
-  $('diveNo').textContent = `DIVE #${status.number}`;
-  $('topDate').textContent = new Date(`${status.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase();
+  $('diveNo').textContent = `Dive #${status.number}`;
+  $('topDate').textContent = new Date(`${status.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   const btn = $('startBtn');
   btn.disabled = false;
   if (status.finished) {
@@ -311,8 +300,8 @@ async function nextQuestion() {
     if (first) setDepth(q.score, false);
     const mod = $('module');
     mod.classList.remove('descend'); void mod.offsetWidth; mod.classList.add('descend');
-    $('qRef').textContent = `${dive ? 'PRACTICE' : 'U1'} · PROMPT ${q.position + 1}/${q.total}`;
-    $('qCat').textContent = q.category.toUpperCase();
+    $('qRef').textContent = `${dive ? 'Random · ' : ''}${q.position + 1} / ${q.total}`;
+    $('qCat').textContent = q.category;
     $('qDiff').textContent = q.difficulty;
     $('qPrompt').textContent = q.prompt;
     $('score').textContent = q.score;
@@ -445,7 +434,7 @@ async function loadResults() {
 const GND = '<svg viewBox="0 0 22 20" aria-hidden="true"><path d="M11 0v8M3 8h16M6 12h10M9 16h4" stroke="var(--silk-dim)" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
 
 function renderResults(r) {
-  $('resDive').textContent = r.practice ? 'RANDOM DIVE · PRACTICE' : `DIVE #${r.number} · ${r.date}`;
+  $('resDive').textContent = r.practice ? 'Random dive' : `Dive #${r.number} · ${r.date}`;
   $('resLevel').textContent = r.level;
   $('resScore').innerHTML = `${r.score}<small>/${r.max}</small>`;
   const best = r.questions.reduce((a, q) => (q.points > a.points ? q : a), r.questions[0]);
@@ -582,7 +571,7 @@ function startCountdown() {
     cfg = await api('GET', '/api/config');
     document.title = cfg.gameName;
     $('brand').textContent = cfg.gameName;
-    $('footName').textContent = cfg.gameName.toUpperCase();
+    $('footName').textContent = cfg.gameName;
     renderLegend();
     renderTimerLeds();
     renderShaft();
