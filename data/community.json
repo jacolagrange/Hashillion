@@ -13,5 +13,11 @@
     "prompt": "Name a floating-point concept",
     "answer": "FLOPS",
     "tier": "o2n"
+  },
+  {
+    "prompt": "Name a programming competition, contest or practice platform",
+    "answer": "Dodona",
+    "tier": "o1",
+    "info": "love to all dodona-gooners"
   }
 ]
