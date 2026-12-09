@@ -33,7 +33,7 @@
   --t-o2n: #ff8b2b;
   --t-onfact: #ff4040;
   --t-invalid: #6d7d74;
-  /* names used by the admin panel */
+  /* extra colour names */
   --bg: var(--mask);
   --ink: var(--silk);
   --panel: var(--mask-2);

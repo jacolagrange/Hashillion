@@ -19,19 +19,9 @@ Open http://localhost:3000.
 
 To update later, run `git pull` and then `npm start`.
 
-## Admin panel
-
-To use the admin panel, create a `.env` file:
-
-```bash
-cp .env.example .env
-```
-
-Set `ADMIN_PASSWORD` in it, restart, and open http://localhost:3000/admin. From there you can choose the daily dive, edit questions and answers, and review answers the game didn't recognise.
-
 ## Add your own questions
 
-Add a `.js` file to `data/bank/` (for example `data/bank/99-mine.js`), or add entries to an existing file. New questions are loaded the next time the server starts.
+Questions live in `data/bank/`. Add a `.js` file there (for example `data/bank/99-mine.js`) or add entries to an existing file, then restart with `npm start`. New questions are loaded automatically.
 
 ```js
 'use strict';
@@ -53,8 +43,18 @@ module.exports = [
 - Give each question at least 51 answers, so every time-complexity tier has at least 10.
 - For number questions, you can add `rule: 'prime'` (or `power-of-two`, `fibonacci`, `perfect-square`, `perfect-cube`, `triangular`, `perfect-number`). Any correct number is then accepted, including expressions like `2^31-1`.
 
-Run `npm test` to check that every answer is recognised and that the format is correct.
+Run `npm test` to check that every answer is recognised and the format is correct.
+
+To share your questions with everyone, commit and push them (or open a pull request):
+
+```bash
+git add data/bank
+git commit -m "Add questions about ..."
+git push
+```
+
+Everyone else gets them with `git pull`.
 
 ## Settings
 
-All settings are optional and go in `.env` (see `.env.example`): port, admin password, timezone, and database path. To start over with a fresh database, delete `hashillion.db`.
+All settings are optional. To change the port, timezone or database location, copy `.env.example` to `.env` and edit it. To start over with a fresh database, delete `hashillion.db`.

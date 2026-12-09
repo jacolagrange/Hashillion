@@ -162,9 +162,9 @@ test('sample questions: every answer and alias is recognised as itself', () => {
   }
 });
 
-test('generated questions are parsed and cleaned', () => {
-  const { extractJson, sanitizeQuestion } = require('../server/generate');
-  const parsed = extractJson('Here you go:\n[{"prompt":"Name a Unix signal","category":"Systems","difficulty":"weird","answers":[{"answer":"SIGKILL","weight":50},{"answer":"SIGTERM","aliases":["TERM"],"weight":40},{"answer":"sigkill"},{"answer":"SIGHUP","weight":900}]}]');
+test('questions are validated and cleaned', () => {
+  const { sanitizeQuestion } = require('../server/questions');
+  const parsed = JSON.parse('[{"prompt":"Name a Unix signal","category":"Systems","difficulty":"weird","answers":[{"answer":"SIGKILL","weight":50},{"answer":"SIGTERM","aliases":["TERM"],"weight":40},{"answer":"sigkill"},{"answer":"SIGHUP","weight":900}]}]');
   const q = sanitizeQuestion(parsed[0]);
   assert.equal(q.difficulty, 'medium');
   assert.equal(q.answers.length, 3); // duplicate SIGKILL dropped

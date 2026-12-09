@@ -6,10 +6,9 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-// Use a throwaway database and admin password for this test run.
+// Use a throwaway database for this test run.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hashillion-'));
 process.env.DB_PATH = path.join(dir, 'test.db');
-process.env.ADMIN_PASSWORD = 'secret';
 
 const app = require('../server/index');
 
@@ -88,11 +87,9 @@ test('a wrong answer can be retried, a right one locks in, time-out is a Segfaul
 });
 
 test('rarity: a common answer scores less than a rare one', async () => {
-  const admin = client();
-  assert.equal((await admin('POST', '/api/admin/login', { password: 'wrong' })).status, 401);
-  assert.equal((await admin('POST', '/api/admin/login', { password: 'secret' })).status, 200);
-  const { body } = await admin('GET', '/api/admin/questions');
-  const sorting = body.questions.find((x) => x.prompt === 'Name a sorting algorithm');
+  const { q, parseQuestion } = require('../server/db');
+  const byPrompt = (p) => parseQuestion(q.question.get(q.questionByPrompt.get(p).id));
+  const sorting = byPrompt('Name a sorting algorithm');
   assert.ok(sorting);
 
   const game = require('../server/game');
@@ -108,52 +105,9 @@ test('rarity: a common answer scores less than a rare one', async () => {
   assert.equal(by('o1'), 1);
   for (const id of ['ologn', 'onlogn', 'on2', 'o2n', 'onfact']) assert.ok(by(id) >= 10, `${id}: ${by(id)}`);
 
-  const os = body.questions.find((x) => x.prompt === 'Name an operating system');
+  const os = byPrompt('Name an operating system');
   assert.equal(game.scoreAnswer(os, 'TempleOS').tier.name, 'O(1)');
   assert.equal(game.scoreAnswer(os, 'Windows').tier.name, 'O(n!)');
-});
-
-test('admin can schedule a dive, and guests cannot', async () => {
-  const guest = client();
-  assert.equal((await guest('GET', '/api/admin/questions')).status, 401);
-
-  const admin = client();
-  await admin('POST', '/api/admin/login', { password: 'secret' });
-  const date = '2030-01-01';
-  const { body: suggestion } = await admin('GET', `/api/admin/dives/${date}/suggest`);
-  assert.equal(suggestion.questionIds.length, 7);
-  const ids = [...suggestion.questionIds].reverse();
-  assert.equal((await admin('PUT', `/api/admin/dives/${date}`, { questionIds: ids })).status, 200);
-  const { body: list } = await admin('GET', '/api/admin/dives?from=2030-01-01&to=2030-01-02');
-  assert.deepEqual(list.dives[0].questionIds, ids);
-  assert.equal((await admin('PUT', `/api/admin/dives/${date}`, { questionIds: ids.slice(1) })).status, 400);
-});
-
-test('admin can accept an unrecognized answer, after which it counts', async () => {
-  const admin = client();
-  await admin('POST', '/api/admin/login', { password: 'secret' });
-  const { body } = await admin('GET', '/api/admin/unrecognized');
-  const item = body.items.find((x) => x.norm === 'notarealanswerzzz');
-  assert.ok(item, 'the wrong answer from the first test is listed');
-  const res = await admin('POST', '/api/admin/unrecognized/accept', { questionId: item.question_id, norm: item.norm, answer: 'Not a real answer' });
-  assert.equal(res.status, 200);
-  const after = await admin('GET', '/api/admin/unrecognized');
-  assert.ok(!after.body.items.some((x) => x.norm === 'notarealanswerzzz'));
-  const game = require('../server/game');
-  const { q, parseQuestion } = require('../server/db');
-  const question = parseQuestion(q.question.get(item.question_id));
-  assert.ok(game.scoreAnswer(question, 'not a real answer').index >= 0);
-});
-
-test('importing questions pasted from a Claude chat', async () => {
-  const admin = client();
-  await admin('POST', '/api/admin/login', { password: 'secret' });
-  const prompt = await admin('POST', '/api/admin/chat-prompt', { topic: 'Unix signals', count: 2 });
-  assert.match(prompt.body.text, /Unix signals/);
-  const pasted = 'Sure! Here they are:\n```json\n[{"prompt":"Name a Unix signal","category":"Systems","difficulty":"medium","answers":[{"answer":"SIGKILL","weight":40},{"answer":"SIGTERM","weight":30},{"answer":"SIGSEGV","aliases":["segv"],"weight":10}]}]\n```';
-  const imp = await admin('POST', '/api/admin/import', { text: pasted });
-  assert.equal(imp.body.questions.length, 1);
-  assert.equal(imp.body.questions[0].answers.length, 3);
 });
 
 test('random practice dives: unlimited, separate from the daily stats', async () => {

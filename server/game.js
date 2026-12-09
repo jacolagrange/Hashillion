@@ -88,7 +88,7 @@ function suggestDive(date) {
   return picked.map((x) => x.id);
 }
 
-/** The dive for a date. If the admin didn't choose one, one is picked and saved. */
+/** The dive for a date. One is picked and saved. */
 function getDive(date) {
   let row = q.dive.get(date);
   if (!row && isPractice(date)) return null;
