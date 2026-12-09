@@ -8,5 +8,10 @@
     "prompt": "Name a computational geometry algorithm or problem",
     "answer": "Ray tracing",
     "tier": "o2n"
+  },
+  {
+    "prompt": "Name a floating-point concept",
+    "answer": "FLOPS",
+    "tier": "o2n"
   }
 ]
