@@ -3,7 +3,12 @@
 const config = require('./config');
 
 const SYSTEM = `You write questions for Hashillion, a daily computer science trivia game.
-Each question is an open-ended prompt with MANY valid answers (at least 20, ideally 30-80).
+The game focuses on low-level and systems computer science: algorithms and data structures,
+computer architecture, CPU internals, pipelines, memory and caches, digital logic, C and C++,
+assembly, operating systems, compilers, Linux, git and other developer tooling, networking.
+Never write questions about front-end or web development (no JavaScript frameworks, CSS, HTML, HTTP status codes).
+Each question is an open-ended prompt with MANY valid answers (at least 40, ideally 60-150).
+Be exhaustive: include obscure, historical and well-known joke answers from CS culture.
 Players score more for correct answers that few other players think of, so a good prompt
 has a few obvious answers and a long tail of rarer but still verifiable ones.
 
@@ -18,6 +23,87 @@ Rules:
 const SCHEMA_HINT = `Reply with ONLY a JSON array, no prose, in this exact shape:
 [{"prompt":"Name a ...","category":"Algorithms","difficulty":"easy|medium|hard",
   "answers":[{"answer":"Quicksort","aliases":["quick sort"],"weight":40}]}]`;
+
+/** Send one message to Claude and return the text of the reply. */
+async function askClaude(user, system = SYSTEM) {
+  if (!config.anthropicKey) throw new Error('Set ANTHROPIC_API_KEY on the server to use Claude from the admin panel.');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': config.anthropicKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model: config.anthropicModel,
+      max_tokens: 16000,
+      system,
+      messages: [{ role: 'user', content: user }],
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Claude API error ${res.status}: ${body.slice(0, 300)}`);
+  }
+  const data = await res.json();
+  return (data.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+}
+
+/** A self-contained prompt to paste into any Claude chat (no API key needed). */
+function chatPrompt({ topic, difficulty, count = 5, existing = [] }) {
+  const n = Math.max(1, Math.min(10, Number(count) || 5));
+  return [
+    SYSTEM,
+    '',
+    `Write ${n} new question${n > 1 ? 's' : ''}.`,
+    topic ? `Topic: ${topic}.` : 'Mix topics from the list above.',
+    difficulty && difficulty !== 'any' ? `Difficulty: ${difficulty}.` : '',
+    existing.length ? `Existing prompts to avoid:\n- ${existing.join('\n- ')}` : '',
+    '',
+    SCHEMA_HINT,
+  ].filter((l) => l !== null).join('\n');
+}
+
+/** A prompt asking Claude for answers that are missing from a question's list. */
+function expandPrompt(question) {
+  return [
+    'You maintain the answer list of a computer science trivia game question. Players score more for',
+    'correct answers that few others give, so the list must contain EVERY valid answer, including',
+    'obscure, historical, esoteric and well-known joke answers from CS culture.',
+    '',
+    `Prompt: ${question.prompt}`,
+    '',
+    `Already accepted (${question.answers.length}):`,
+    question.answers.map((a) => [a.answer, ...(a.aliases || [])].join(' | ')).join('\n'),
+    '',
+    'List every correct answer that is MISSING, one per line, in this format:',
+    'Answer|alternative name|abbreviation:weight',
+    'weight = how often players would say it, 100 = everyone, 1 = rare, 0.1 = experts only.',
+    'Also add missing alternative names for existing answers as: Existing answer|new alias:0',
+    'Only include answers that are definitely correct. Reply with the lines only, no other text.',
+  ].join('\n');
+}
+
+/**
+ * Parse "Answer|alias:weight" lines (from Claude or the admin) against a question.
+ * Lines whose answer already exists become new aliases for it.
+ */
+function parseAnswerLines(text, question) {
+  const scoring = require('./scoring');
+  const out = [];
+  for (const raw of String(text).split('\n')) {
+    const line = raw.replace(/^[-*•\d.)\s]+/, '').trim();
+    if (!line || line.length > 300) continue;
+    const cut = line.lastIndexOf(':');
+    const hasWeight = cut > 0 && /^\s*[0-9]*\.?[0-9]+\s*$/.test(line.slice(cut + 1));
+    const names = (hasWeight ? line.slice(0, cut) : line).split('|').map((x) => x.trim()).filter(Boolean);
+    if (!names.length) continue;
+    const weight = hasWeight ? Math.max(0.05, Math.min(100, Number(line.slice(cut + 1)))) : 0.5;
+    const existing = scoring.matchAnswer(names[0], question.answers, question.prompt);
+    out.push({ answer: names[0], aliases: names.slice(1), weight, existing: existing >= 0 ? question.answers[existing].answer : null });
+  }
+  return out;
+}
 
 function extractJson(text) {
   const start = text.indexOf('[');
@@ -66,26 +152,7 @@ async function generateQuestions({ topic, difficulty, count = 5, existing = [] }
     SCHEMA_HINT,
   ].filter(Boolean).join('\n\n');
 
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-api-key': config.anthropicKey,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({
-      model: config.anthropicModel,
-      max_tokens: 16000,
-      system: SYSTEM,
-      messages: [{ role: 'user', content: user }],
-    }),
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Claude API error ${res.status}: ${body.slice(0, 300)}`);
-  }
-  const data = await res.json();
-  const text = (data.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+  const text = await askClaude(user, SYSTEM);
   const out = [];
   for (const raw of extractJson(text)) {
     try {
@@ -98,4 +165,4 @@ async function generateQuestions({ topic, difficulty, count = 5, existing = [] }
   return out;
 }
 
-module.exports = { generateQuestions, sanitizeQuestion, extractJson };
+module.exports = { generateQuestions, sanitizeQuestion, extractJson, askClaude, chatPrompt, expandPrompt, parseAnswerLines };

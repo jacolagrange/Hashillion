@@ -7,29 +7,69 @@ const seed = require('../data/seed-questions');
 
 test('normalize ignores case, spacing, punctuation and accents', () => {
   assert.equal(s.normalize('  Quick-Sort '), 'quicksort');
-  assert.equal(s.normalize('The Linked List'), 'linkedlist');
   assert.equal(s.normalize('Plankalkül'), 'plankalkul');
   assert.equal(s.normalize('C++'), 'c++');
   assert.equal(s.normalize('F#'), 'f#');
 });
 
-test('matchAnswer finds answers, aliases and small typos', () => {
-  const answers = [
-    { answer: 'Quicksort', aliases: ['quick sort'] },
-    { answer: 'Merge sort', aliases: [] },
-    { answer: 'C', aliases: [] },
-    { answer: 'C++', aliases: [] },
-    { answer: '404', aliases: [] },
-  ];
-  assert.equal(s.matchAnswer('quick sort', answers), 0);
-  assert.equal(s.matchAnswer('QUICKSORT', answers), 0);
-  assert.equal(s.matchAnswer('quciksort', answers), 0); // typo
-  assert.equal(s.matchAnswer('mergesort', answers), 1);
-  assert.equal(s.matchAnswer('c', answers), 2);
-  assert.equal(s.matchAnswer('c++', answers), 3);
-  assert.equal(s.matchAnswer('405', answers), -1); // numbers must be exact
-  assert.equal(s.matchAnswer('', answers), -1);
-  assert.equal(s.matchAnswer('bogosort', answers), -1);
+const byPrompt = (prompt) => seed.find((x) => x.prompt === prompt);
+const answerOf = (prompt, typed) => {
+  const question = byPrompt(prompt);
+  const i = s.matchAnswer(typed, question.answers, question.prompt);
+  return i < 0 ? null : question.answers[i].answer;
+};
+
+test('recognises answers the way a person would write them', () => {
+  const sort = 'Name a sorting algorithm';
+  assert.equal(answerOf(sort, 'stalin sort'), 'Stalin sort');
+  assert.equal(answerOf(sort, 'Quick sort algorithm'), 'Quicksort');
+  assert.equal(answerOf(sort, 'quick'), 'Quicksort');
+  assert.equal(answerOf(sort, 'the merge sort'), 'Merge sort');
+  assert.equal(answerOf(sort, 'bubblesort'), 'Bubble sort');
+  assert.equal(answerOf(sort, 'quciksort'), 'Quicksort'); // swapped letters
+  assert.equal(answerOf(sort, 'heap sort (in place)'), 'Heapsort');
+  assert.equal(answerOf(sort, 'TimSort'), 'Timsort');
+  assert.equal(answerOf('Name a graph algorithm', "Dijkstra's"), "Dijkstra's algorithm");
+  assert.equal(answerOf('Name a graph algorithm', 'dijkstra shortest path'), "Dijkstra's algorithm");
+  assert.equal(answerOf('Name a logic gate', 'XOR gate'), 'XOR');
+  assert.equal(answerOf('Name a logic gate', 'not'), 'NOT');
+  assert.equal(answerOf('Name an x86 instruction mnemonic', 'mov instruction'), 'MOV');
+  assert.equal(answerOf('Name an x86-64 register', 'eax'), 'RAX');
+  assert.equal(answerOf('Name an x86-64 register', 'the rsp register'), 'RSP');
+  assert.equal(answerOf('Name a file system', 'ext4 file system'), 'ext4');
+  assert.equal(answerOf('Name a component inside a CPU', 'registers'), 'Registers');
+  assert.equal(answerOf('Name a component inside a CPU', 'arithmetic logic unit'), 'ALU');
+  assert.equal(answerOf('Name a C keyword', 'volitile'), 'volatile');
+  assert.equal(answerOf('Name a C keyword', 'unsgined'), 'unsigned');
+  assert.equal(answerOf('Name a C++ standard library container or container adaptor', 'std::vector'), 'vector');
+  assert.equal(answerOf('Name a C or POSIX function for working with memory', 'memalign'), 'memalign');
+  assert.equal(answerOf('Name a C or POSIX function for working with memory', 'posix_memalign'), 'posix_memalign');
+  assert.equal(answerOf('Name an application-layer internet protocol', 'HTTPS'), 'HTTPS');
+  assert.equal(answerOf('Name a data structure', 'B-Tree'), 'B-tree');
+  assert.equal(answerOf('Name a data structure', 'binary search tree'), 'Binary search tree');
+  assert.equal(answerOf('Name a data structure', 'linked lists'), 'Linked list');
+  assert.equal(answerOf('Name a pipeline hazard, or a technique to deal with one', 'read after write'), 'RAW');
+  assert.equal(answerOf('Name a git subcommand', 'git commit'), 'commit');
+  assert.equal(answerOf('Name a git subcommand', 'cherry pick'), 'cherry-pick');
+});
+
+test('stays strict where one character changes the meaning', () => {
+  assert.equal(answerOf('Name an x86 instruction mnemonic', 'jle'), 'JLE');
+  assert.equal(answerOf('Name an x86 instruction mnemonic', 'jl'), 'JL');
+  assert.equal(answerOf('Name an x86-64 register', 'r16'), null);
+  assert.equal(answerOf('Name a well-known TCP or UDP port number', '81'), null);
+  assert.equal(answerOf('Name a C standard library header', 'stdio.h'), 'stdio.h');
+  assert.equal(answerOf('Name a logic gate', 'xand'), null);
+});
+
+test('rejects lists of several answers and nonsense', () => {
+  const sort = 'Name a sorting algorithm';
+  assert.equal(answerOf(sort, 'bubble sort merge sort'), null);
+  assert.equal(answerOf(sort, 'bubble or quick'), null);
+  assert.equal(answerOf(sort, 'asdfgh'), null);
+  assert.equal(answerOf(sort, 'sort'), null);
+  assert.equal(answerOf('Name a logic gate', 'and or'), null);
+  assert.equal(answerOf(sort, ''), null);
 });
 
 test('rarer answers land in better complexity tiers', () => {
@@ -53,22 +93,17 @@ test('levels cover the score range', () => {
   assert.equal(s.levelFor(700).name, 'Turing Laureate');
 });
 
-test('sample questions: every answer matches itself and nothing collides', () => {
-  assert.ok(seed.length >= 21, 'enough sample questions for three dives');
+test('sample questions: every answer and alias is recognised as itself', () => {
+  assert.ok(seed.length >= 40, 'enough sample questions');
   for (const question of seed) {
-    const owner = new Map();
+    const names = new Set();
     question.answers.forEach((a, i) => {
-      for (const key of [a.answer, ...a.aliases].map(s.normalize)) {
-        assert.ok(key, `empty key in "${question.prompt}"`);
-        assert.ok(
-          !owner.has(key) || owner.get(key) === i,
-          `"${key}" is used by two answers in "${question.prompt}"`
-        );
-        owner.set(key, i);
+      assert.ok(!names.has(a.answer.toLowerCase()), `duplicate "${a.answer}" in "${question.prompt}"`);
+      names.add(a.answer.toLowerCase());
+      for (const text of [a.answer, ...a.aliases]) {
+        const got = s.matchAnswer(text, question.answers, question.prompt);
+        assert.equal(got, i, `"${text}" in "${question.prompt}" matched ${got >= 0 ? question.answers[got].answer : 'nothing'}`);
       }
-    });
-    question.answers.forEach((a, i) => {
-      assert.equal(s.matchAnswer(a.answer, question.answers), i, `${a.answer} in "${question.prompt}"`);
     });
   }
 });

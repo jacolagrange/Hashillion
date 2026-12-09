@@ -15,7 +15,7 @@ const TIERS = [
   { id: 'onfact', name: 'O(n!)', label: 'Factorial: everyone said that', points: 10, max: Infinity },
 ];
 
-const INVALID = { id: 'invalid', name: 'Segfault', label: 'Not an accepted answer', points: 0 };
+const INVALID = { id: 'invalid', name: 'Segfault', label: 'Time ran out without an accepted answer', points: 0 };
 
 /** Number of imaginary players whose answers come from the popularity priors. */
 const PRIOR_PLAYERS = 100;
@@ -30,81 +30,249 @@ const LEVELS = [
   { min: 660, name: 'Turing Laureate' },
 ];
 
-/** Normalise a typed answer so small differences don't matter. */
-function normalize(input) {
+// ---------------------------------------------------------------------------
+// Answer matching
+//
+// A typed answer is turned into a few "keys", and so is every accepted answer
+// and alias. Two keys match when they are equal, or close enough to count as
+// a typo. The steps, applied the same way to both sides:
+//   1. lowercase, strip accents, drop possessive 's, split into words
+//   2. drop filler words: generic ones ("algorithm", "method") and words from
+//      the prompt itself ("Name a logic gate" -> "XOR gate" means "XOR")
+//   3. join the remaining words without spaces ("quick sort" == "quicksort")
+//   4. also try the singular form of the last word ("registers" == "register")
+// ---------------------------------------------------------------------------
+
+/** Words that never carry meaning in an answer. */
+const FILLER = new Set([
+  'algorithm', 'algorithms', 'algo', 'method', 'technique', 'approach', 'scheme', 'strategy',
+  'the', 'a', 'an', 'my', 'answer', 'is', 'its', 'called', 'named', 'using', 'std',
+]);
+/**
+ * Prompt words that are also real answers, so they are never treated as filler
+ * ("Name a logic gate" must not strip "and", "or", "not").
+ */
+const PROTECTED = new Set([
+  'and', 'or', 'not', 'xor', 'nor', 'nand', 'xnor', 'c', 'b', 'd', 'r', 's', 't', 'x', 'k',
+  'in', 'out', 'if', 'do', 'for', 'int', 'char', 'long', 'short', 'set', 'map', 'list', 'array', 'stack', 'queue',
+  'heap', 'tree', 'graph', 'cache', 'register', 'registers', 'string', 'time', 'file', 'free', 'read', 'write', 'open',
+  'close', 'kill', 'exit', 'wait', 'link', 'flush', 'lock', 'test', 'call', 'ret', 'jmp', 'data', 'control', 'memory',
+  'binary', 'unsigned', 'signed', 'float', 'double', 'single', 'linear', 'one', 'two', 'half', 'full',
+]);
+
+const LEADING = new Set(['the', 'a', 'an']);
+
+function words(input) {
   return String(input || '')
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .trim()
-    .replace(/^(the|a|an)\s+/, '')
-    .replace(/[^a-z0-9+#]/g, '');
+    .replace(/ß/g, 'ss')
+    .replace(/[’'`]s\b/g, '') // Dijkstra's -> Dijkstra
+    .replace(/[’'`]/g, '')
+    .split(/[^a-z0-9+#*]+/)
+    .filter(Boolean);
 }
 
-/** Levenshtein distance with an early exit once it exceeds `limit`. */
+/** Filler words for one prompt: generic filler plus the prompt's own words. */
+function fillerFor(prompt) {
+  const set = new Set(FILLER);
+  for (const w of words(prompt)) {
+    if (w.length > 1 && !PROTECTED.has(w)) set.add(w);
+    // Singular and plural of prompt words ("registers" in "Name an x86-64 register").
+    if (w.length > 3 && !PROTECTED.has(w)) set.add(`${w}s`);
+    // "sorting" in the prompt means "sort" is filler too.
+    if (w.length > 5 && w.endsWith('ing')) set.add(w.slice(0, -3));
+  }
+  return set;
+}
+
+function singular(w) {
+  if (w.length <= 3 || /(ss|us|is|os|as)$/.test(w)) return w;
+  if (/ies$/.test(w)) return `${w.slice(0, -3)}y`;
+  if (/(ches|shes|xes|ses)$/.test(w)) return w.slice(0, -2);
+  if (w.endsWith('s')) return w.slice(0, -1);
+  return w;
+}
+
+/** Plain key: everything kept, only spacing and punctuation removed. */
+function normalize(input) {
+  return words(input).join('');
+}
+
+/**
+ * Keys an answer can be recognised by, most specific first:
+ * the full form, then (with `filler`) the form without filler words,
+ * then (with `plural`) the singular of the last word. Accepted answers are
+ * indexed without the plural step, so "HTTPS" never turns into "HTTP";
+ * only typed answers try it, after everything else.
+ */
+function keysOf(text, filler, { plural = false } = {}) {
+  let ws = words(text);
+  while (ws.length > 1 && LEADING.has(ws[0])) ws = ws.slice(1);
+  const out = [];
+  const push = (k) => { if (k && !out.includes(k)) out.push(k); };
+  const forms = [ws];
+  if (filler) {
+    const kept = ws.filter((w) => !filler.has(w));
+    if (kept.length) forms.push(kept);
+  }
+  for (const f of forms) push(f.join(''));
+  if (plural) {
+    for (const f of forms) {
+      const last = f[f.length - 1];
+      const sing = singular(last);
+      if (sing !== last) push([...f.slice(0, -1), sing].join(''));
+    }
+  }
+  return out;
+}
+
+/**
+ * Damerau-Levenshtein distance (optimal string alignment): a swap of two
+ * neighbouring letters counts as one typo. Exits early above `limit`.
+ */
 function distance(a, b, limit = 3) {
   if (Math.abs(a.length - b.length) > limit) return limit + 1;
-  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  const rows = [];
+  for (let i = 0; i <= a.length; i++) {
+    rows.push(new Array(b.length + 1).fill(0));
+    rows[i][0] = i;
+  }
+  for (let j = 0; j <= b.length; j++) rows[0][j] = j;
   for (let i = 1; i <= a.length; i++) {
-    const cur = [i];
-    let rowMin = i;
+    let rowMin = Infinity;
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
-      rowMin = Math.min(rowMin, cur[j]);
+      let v = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, rows[i - 2][j - 2] + 1);
+      rows[i][j] = v;
+      rowMin = Math.min(rowMin, v);
     }
     if (rowMin > limit) return limit + 1;
-    prev = cur;
   }
-  return prev[b.length];
+  return rows[a.length][b.length];
 }
 
-/** How many typos we forgive for an answer of this length. Numbers must be exact. */
-function typoAllowance(key) {
-  if (/^[0-9]+$/.test(key)) return 0;
+/**
+ * How many typos a key of this length may contain.
+ * "Strict" questions have short, exact answers (registers, mnemonics, port numbers),
+ * where one letter changes the meaning, so they forgive less.
+ */
+function typoAllowance(key, strict) {
+  if (/^[0-9]+$/.test(key) || /[0-9]/.test(key) && key.length <= 6) return 0;
+  if (strict) return key.length >= 6 ? 1 : 0;
+  if (key.length >= 14) return 3;
   if (key.length >= 9) return 2;
   if (key.length >= 5) return 1;
   return 0;
+}
+
+/** Precompute keys for a question's answers. Cached per answers array. */
+const indexCache = new WeakMap();
+function buildIndex(answers, prompt) {
+  const cached = indexCache.get(answers);
+  if (cached && cached.prompt === prompt) return cached;
+  const filler = fillerFor(prompt || '');
+  const entries = []; // { key, index }
+  const exact = new Map();
+  // Full forms first, so they always win over forms with filler words removed
+  // ("posix_memalign" must stay distinct from "memalign").
+  answers.forEach((a, index) => {
+    for (const text of [a.answer, ...(a.aliases || [])]) {
+      const full = keysOf(text, null)[0];
+      if (full && !exact.has(full)) exact.set(full, index);
+      if (full) entries.push({ key: full, index });
+    }
+  });
+  answers.forEach((a, index) => {
+    for (const text of [a.answer, ...(a.aliases || [])]) {
+      for (const key of keysOf(text, filler).slice(1)) {
+        if (!exact.has(key)) {
+          exact.set(key, index);
+          entries.push({ key, index });
+        }
+      }
+    }
+  });
+  const lengths = answers.map((a) => normalize(a.answer).length).sort((x, y) => x - y);
+  const median = lengths.length ? lengths[Math.floor(lengths.length / 2)] : 0;
+  const index = { prompt, filler, entries, exact, strict: median <= 5 };
+  indexCache.set(answers, index);
+  return index;
 }
 
 /**
  * Find which accepted answer (if any) a typed answer refers to.
  * @param {string} input typed answer
  * @param {{answer:string, aliases?:string[]}[]} answers accepted answers
+ * @param {string} [prompt] the question's prompt, used to ignore filler words
  * @returns {number} index into answers, or -1
  */
-function matchAnswer(input, answers) {
-  const key = normalize(input);
-  if (!key) return -1;
-  // Exact match first, on the answer or any alias.
-  for (let i = 0; i < answers.length; i++) {
-    const keys = [answers[i].answer, ...(answers[i].aliases || [])].map(normalize);
-    if (keys.includes(key)) return i;
+function matchAnswer(input, answers, prompt = '') {
+  if (!String(input || '').trim()) return -1;
+  const idx = buildIndex(answers, prompt);
+  const typedKeys = keysOf(input, idx.filler, { plural: true });
+  if (!typedKeys.length) return -1;
+
+  // 1. Exact match on any key.
+  for (const k of typedKeys) if (idx.exact.has(k)) return idx.exact.get(k);
+
+  // 2. The answer appears inside a longer phrase ("dijkstra shortest path").
+  //    Only if exactly one accepted answer appears, so typing a list doesn't work.
+  const ws = words(input).filter((w) => !idx.filler.has(w));
+  if (ws.length > 1 && ws.length <= 8) {
+    const found = new Map(); // answer index -> longest matched length
+    for (let i = 0; i < ws.length; i++) {
+      for (let j = i + 1; j <= ws.length; j++) {
+        const part = ws.slice(i, j);
+        for (const k of keysOf(part.join(' '), null, { plural: true })) {
+          if (idx.exact.has(k) && k.length >= 2) {
+            const a = idx.exact.get(k);
+            found.set(a, Math.max(found.get(a) || 0, k.length));
+          }
+        }
+      }
+    }
+    if (found.size === 1) return [...found.keys()][0];
+    if (found.size > 1) {
+      // Accept only if one match is clearly the whole answer and the others are
+      // pieces of it (e.g. "binary search tree" also contains "tree").
+      const [best, second] = [...found.entries()].sort((x, y) => y[1] - x[1]);
+      const bestKeys = idx.entries.filter((e) => e.index === best[0]).map((e) => e.key);
+      const covered = [...found.keys()].filter((a) => a !== best[0]).every((a) => idx.entries
+        .filter((e) => e.index === a).some((e) => bestKeys.some((bk) => bk.includes(e.key))));
+      if (best[1] > second[1] && covered) return best[0];
+      return -1;
+    }
   }
-  // Then forgive small typos, picking the closest candidate.
+
+  // 3. Typos: closest key within the allowance. A tie between two different
+  //    answers is ambiguous, so it is rejected.
   let best = -1;
   let bestDist = Infinity;
-  for (let i = 0; i < answers.length; i++) {
-    for (const k of [answers[i].answer, ...(answers[i].aliases || [])].map(normalize)) {
-      const allowed = Math.min(typoAllowance(k), typoAllowance(key));
+  let tie = false;
+  for (const tk of typedKeys) {
+    for (const e of idx.entries) {
+      const allowed = Math.min(typoAllowance(e.key, idx.strict), typoAllowance(tk, idx.strict));
       if (!allowed) continue;
-      const d = distance(key, k, allowed);
-      if (d <= allowed && d < bestDist) {
-        best = i;
+      const d = distance(tk, e.key, allowed);
+      if (d > allowed) continue;
+      if (d < bestDist) {
+        best = e.index;
         bestDist = d;
+        tie = false;
+      } else if (d === bestDist && e.index !== best) {
+        tie = true;
       }
     }
   }
-  return best;
+  return tie ? -1 : best;
 }
 
 /**
  * Share of players that gave this answer, blending popularity priors with real answers.
  * With few real players the priors decide; as more people play, real data takes over.
- * @param {number} weight prior weight of the answer
- * @param {number} totalWeight sum of prior weights of all accepted answers
- * @param {number} count real players who gave this answer (excluding the current one)
- * @param {number} total real valid answers to this question (excluding the current one)
  */
 function shareOf(weight, totalWeight, count, total) {
   const prior = totalWeight > 0 ? (weight / totalWeight) * PRIOR_PLAYERS : 0;
@@ -126,9 +294,13 @@ module.exports = {
   INVALID,
   LEVELS,
   PRIOR_PLAYERS,
+  words,
   normalize,
+  keysOf,
+  fillerFor,
   distance,
   matchAnswer,
+  buildIndex,
   shareOf,
   tierFor,
   levelFor,

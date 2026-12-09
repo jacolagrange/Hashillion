@@ -44,18 +44,34 @@ function client() {
   };
 }
 
-test('a player can play the whole daily dive once', async () => {
+test('a wrong answer can be retried, a right one locks in, time-out is a Segfault', async () => {
   const call = client();
   const today = await call('GET', '/api/today');
   assert.equal(today.body.started, false);
+  const seed = require('../data/seed-questions');
 
   let score = 0;
   for (let i = 0; i < 7; i++) {
     const next = await call('POST', '/api/play/next');
     assert.equal(next.body.position, i);
-    assert.ok(next.body.prompt.startsWith('Name'));
-    const ans = await call('POST', '/api/play/answer', { position: i, answer: i === 0 ? 'not a real answer zzz' : 'x' });
+    if (i === 0) {
+      // Wrong answer: not locked in, same question stays active.
+      const wrong = await call('POST', '/api/play/answer', { position: 0, answer: 'not a real answer zzz' });
+      assert.equal(wrong.body.retry, true);
+      const again = await call('POST', '/api/play/next');
+      assert.equal(again.body.position, 0);
+    }
+    if (i === 1) {
+      // Timer ran out: the client sends an empty answer.
+      const out = await call('POST', '/api/play/answer', { position: 1, answer: '' });
+      assert.equal(out.body.tier, 'invalid');
+      assert.equal(out.body.timedOut, true);
+      continue;
+    }
+    const question = seed.find((x) => x.prompt === next.body.prompt);
+    const ans = await call('POST', '/api/play/answer', { position: i, answer: question.answers[0].answer });
     assert.equal(ans.status, 200);
+    assert.ok(ans.body.points > 0, `${question.answers[0].answer} scores`);
     score = ans.body.score;
   }
   const done = await call('POST', '/api/play/next');
@@ -64,6 +80,8 @@ test('a player can play the whole daily dive once', async () => {
   const res = await call('GET', '/api/play/results');
   assert.equal(res.body.questions.length, 7);
   assert.equal(res.body.score, score);
+  assert.equal(res.body.questions[1].tier, 'invalid');
+  assert.ok(res.body.questions[0].all.length > 10, 'results list every accepted answer');
 
   const again = await call('POST', '/api/play/answer', { position: 0, answer: 'again' });
   assert.equal(again.status, 400);
@@ -100,12 +118,29 @@ test('admin can schedule a dive, and guests cannot', async () => {
   assert.equal((await admin('PUT', `/api/admin/dives/${date}`, { questionIds: ids.slice(1) })).status, 400);
 });
 
-test('admin can accept an unrecognized answer and players get the points', async () => {
+test('admin can accept an unrecognized answer, after which it counts', async () => {
   const admin = client();
   await admin('POST', '/api/admin/login', { password: 'secret' });
   const { body } = await admin('GET', '/api/admin/unrecognized');
   const item = body.items.find((x) => x.norm === 'notarealanswerzzz');
-  assert.ok(item, 'the invalid answer from the first test is listed');
+  assert.ok(item, 'the wrong answer from the first test is listed');
   const res = await admin('POST', '/api/admin/unrecognized/accept', { questionId: item.question_id, norm: item.norm, answer: 'Not a real answer' });
-  assert.equal(res.body.updated, 1);
+  assert.equal(res.status, 200);
+  const after = await admin('GET', '/api/admin/unrecognized');
+  assert.ok(!after.body.items.some((x) => x.norm === 'notarealanswerzzz'));
+  const game = require('../server/game');
+  const { q, parseQuestion } = require('../server/db');
+  const question = parseQuestion(q.question.get(item.question_id));
+  assert.ok(game.scoreAnswer(question, 'not a real answer').index >= 0);
+});
+
+test('importing questions pasted from a Claude chat', async () => {
+  const admin = client();
+  await admin('POST', '/api/admin/login', { password: 'secret' });
+  const prompt = await admin('POST', '/api/admin/chat-prompt', { topic: 'Unix signals', count: 2 });
+  assert.match(prompt.body.text, /Unix signals/);
+  const pasted = 'Sure! Here they are:\n```json\n[{"prompt":"Name a Unix signal","category":"Systems","difficulty":"medium","answers":[{"answer":"SIGKILL","weight":40},{"answer":"SIGTERM","weight":30},{"answer":"SIGSEGV","aliases":["segv"],"weight":10}]}]\n```';
+  const imp = await admin('POST', '/api/admin/import', { text: pasted });
+  assert.equal(imp.body.questions.length, 1);
+  assert.equal(imp.body.questions[0].answers.length, 3);
 });

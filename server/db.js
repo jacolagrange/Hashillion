@@ -54,6 +54,29 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS answers_by_question ON answers (question_id, answer_index);
+
+  -- Answers a player tried that were not accepted (they could try again).
+  CREATE TABLE IF NOT EXISTS misses (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    play_id      INTEGER NOT NULL REFERENCES plays(id) ON DELETE CASCADE,
+    question_id  INTEGER NOT NULL,
+    raw          TEXT NOT NULL,
+    norm         TEXT NOT NULL,
+    dismissed    INTEGER NOT NULL DEFAULT 0,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS misses_by_question ON misses (question_id, norm);
+
+  -- Claude's verdicts on answers that weren't on the list, so each is judged once.
+  CREATE TABLE IF NOT EXISTS judgments (
+    question_id  INTEGER NOT NULL,
+    norm         TEXT NOT NULL,
+    valid        INTEGER NOT NULL,
+    canonical    TEXT,
+    reason       TEXT,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (question_id, norm)
+  );
 `);
 
 function parseQuestion(row) {
@@ -107,18 +130,21 @@ const q = {
   answerCounts: db.prepare(`
     SELECT answer_index, COUNT(*) AS n FROM answers
     WHERE question_id = ? AND answer_index >= 0 GROUP BY answer_index`),
+  insertMiss: db.prepare('INSERT INTO misses (play_id, question_id, raw, norm) VALUES (?, ?, ?, ?)'),
   unrecognized: db.prepare(`
-    SELECT a.question_id, a.norm, MIN(a.raw) AS raw, COUNT(*) AS n, q.prompt
-    FROM answers a JOIN questions q ON q.id = a.question_id
-    WHERE a.answer_index = -1 AND a.norm != ''
-    GROUP BY a.question_id, a.norm ORDER BY n DESC, a.question_id LIMIT 200`),
-  invalidRows: db.prepare(
-    'SELECT * FROM answers WHERE question_id = ? AND norm = ? AND answer_index = -1'
-  ),
-  fixAnswer: db.prepare('UPDATE answers SET answer_index = ?, tier = ?, points = ? WHERE id = ?'),
-  dismissUnrecognized: db.prepare(
-    "UPDATE answers SET norm = '' WHERE question_id = ? AND norm = ? AND answer_index = -1"
-  ),
+    SELECT m.question_id, m.norm, MIN(m.raw) AS raw, COUNT(*) AS n, q.prompt,
+      j.valid AS judged_valid, j.reason AS judged_reason
+    FROM misses m JOIN questions q ON q.id = m.question_id
+    LEFT JOIN judgments j ON j.question_id = m.question_id AND j.norm = m.norm
+    WHERE m.dismissed = 0 AND m.norm != ''
+    GROUP BY m.question_id, m.norm ORDER BY n DESC, m.question_id LIMIT 300`),
+  dismissMisses: db.prepare('UPDATE misses SET dismissed = 1 WHERE question_id = ? AND norm = ?'),
+  judgment: db.prepare('SELECT * FROM judgments WHERE question_id = ? AND norm = ?'),
+  saveJudgment: db.prepare(`
+    INSERT OR REPLACE INTO judgments (question_id, norm, valid, canonical, reason) VALUES (?, ?, ?, ?, ?)`),
+  claudeAdded: db.prepare(`SELECT question_id, norm, canonical, reason, created_at FROM judgments
+    WHERE valid = 1 ORDER BY created_at DESC LIMIT 200`),
+  setAnswers: db.prepare('UPDATE questions SET answers = ? WHERE id = ?'),
   questionUses: db.prepare('SELECT COUNT(*) AS n FROM answers WHERE question_id = ?'),
 };
 

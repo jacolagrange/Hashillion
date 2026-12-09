@@ -7,7 +7,7 @@ const config = require('./config');
 const { q, parseQuestion } = require('./db');
 const game = require('./game');
 const scoring = require('./scoring');
-const { generateQuestions, sanitizeQuestion } = require('./generate');
+const { generateQuestions, sanitizeQuestion, chatPrompt, expandPrompt, parseAnswerLines, extractJson } = require('./generate');
 const seed = require('../data/seed-questions');
 
 // Load the sample questions the first time the server starts.
@@ -134,6 +134,7 @@ app.get('/api/admin/me', (req, res) => {
     admin: isAdmin(req),
     passwordSet: !!config.adminPassword,
     canGenerate: !!config.anthropicKey,
+    judge: !!config.anthropicKey && config.judgeEnabled,
     today: game.today(),
     diveLength: config.diveLength,
   });
@@ -188,6 +189,56 @@ app.post('/api/admin/generate', handle(async (req) => {
   const existing = q.allQuestions.all().map((x) => x.prompt);
   return { questions: await generateQuestions({ topic, difficulty, count, existing }) };
 }));
+
+// Without an API key: a prompt to paste into any Claude chat, and the reply is imported.
+app.post('/api/admin/chat-prompt', handle((req) => {
+  const { topic, difficulty, count } = req.body || {};
+  const existing = q.allQuestions.all().map((x) => x.prompt);
+  return { text: chatPrompt({ topic, difficulty, count, existing }) };
+}));
+
+app.post('/api/admin/import', handle((req) => {
+  let list;
+  try {
+    list = extractJson(String(req.body?.text || ''));
+  } catch {
+    return { error: 'Could not find a JSON list of questions in what you pasted. Copy Claude\'s whole reply.' };
+  }
+  const questions = [];
+  const skipped = [];
+  for (const raw of list) {
+    try {
+      questions.push(sanitizeQuestion(raw));
+    } catch (err) {
+      skipped.push(err.message);
+    }
+  }
+  if (!questions.length) return { error: `No usable questions found. ${skipped[0] || ''}` };
+  return { questions, skipped };
+}));
+
+app.get('/api/admin/questions/:id/expand-prompt', handle((req) => {
+  const question = parseQuestion(q.question.get(Number(req.params.id)));
+  if (!question) return { error: 'Question not found', status: 404 };
+  return { text: expandPrompt(question) };
+}));
+
+app.post('/api/admin/questions/:id/expand', handle(async (req) => {
+  const question = parseQuestion(q.question.get(Number(req.params.id)));
+  if (!question) return { error: 'Question not found', status: 404 };
+  if (!config.anthropicKey) return { error: 'No API key set. Use the copy-paste prompt instead.' };
+  const { askClaude } = require('./generate');
+  const text = await askClaude(expandPrompt(question), 'You are an expert computer scientist. Follow the requested output format exactly.');
+  return { lines: parseAnswerLines(text, question) };
+}));
+
+app.post('/api/admin/parse-answer-lines', handle((req) => {
+  const question = parseQuestion(q.question.get(Number(req.body?.questionId)));
+  if (!question) return { error: 'Question not found', status: 404 };
+  return { lines: parseAnswerLines(String(req.body?.text || ''), question) };
+}));
+
+app.get('/api/admin/claude-added', handle(() => ({ items: q.claudeAdded.all() })));
 
 app.get('/api/admin/dives', handle((req) => {
   const from = game.isDate(req.query.from) ? req.query.from : game.addDays(game.today(), -7);
@@ -250,7 +301,7 @@ app.get('/api/admin/stats/:date', handle((req) => {
   };
 }));
 
-app.get('/api/admin/unrecognized', handle(() => ({ items: q.unrecognized.all() })));
+app.get('/api/admin/unrecognized', handle(() => ({ items: game.unrecognized() })));
 
 app.post('/api/admin/unrecognized/accept', handle((req) => {
   const { questionId, norm, answer, aliasOf } = req.body || {};
@@ -262,7 +313,7 @@ app.post('/api/admin/unrecognized/accept', handle((req) => {
 
 app.post('/api/admin/unrecognized/dismiss', handle((req) => {
   const { questionId, norm } = req.body || {};
-  q.dismissUnrecognized.run(Number(questionId), String(norm));
+  q.dismissMisses.run(Number(questionId), String(norm));
   return { ok: true };
 }));
 

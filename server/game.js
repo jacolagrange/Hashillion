@@ -3,6 +3,7 @@
 const config = require('./config');
 const { db, q, parseQuestion } = require('./db');
 const scoring = require('./scoring');
+const { judgeAnswer } = require('./judge');
 
 /** Today's date (YYYY-MM-DD) in the game timezone. */
 function today(now = new Date()) {
@@ -111,7 +112,7 @@ function answerStats(question) {
 
 /** Score a typed answer against a question, using everyone else's answers so far. */
 function scoreAnswer(question, raw) {
-  const index = scoring.matchAnswer(raw, question.answers);
+  const index = scoring.matchAnswer(raw, question.answers, question.prompt);
   if (index < 0) return { index, tier: scoring.INVALID, share: null };
   const totalWeight = question.answers.reduce((s, a) => s + a.weight, 0);
   const count = q.countAnswer.get(question.id, index).n;
@@ -129,25 +130,73 @@ function getOrCreatePlay(date, playerId) {
   return play;
 }
 
-/** Record an answer (or a timeout when raw is null) and move the play forward. */
-const recordAnswer = (play, question, raw) => {
+/** Lock in an accepted answer (or a timeout when raw is null) and move the play forward. */
+const recordAnswer = (play, question, raw, result) => {
   const text = raw == null ? '' : String(raw).slice(0, 100);
-  const result = text ? scoreAnswer(question, text) : { index: -1, tier: scoring.INVALID, share: null };
+  const r = text && result ? result : { index: -1, tier: scoring.INVALID, share: null };
   const last = play.position + 1 >= config.diveLength;
   db.exec('BEGIN');
   try {
     q.insertAnswer.run(
       play.id, question.id, play.position, text, scoring.normalize(text),
-      result.index, result.tier.id, result.tier.points
+      r.index, r.tier.id, r.tier.points
     );
-    q.advancePlay.run(result.tier.points, last ? 1 : 0, play.id);
+    q.advancePlay.run(r.tier.points, last ? 1 : 0, play.id);
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
     throw err;
   }
-  return { ...result, timedOut: !text, finished: last };
+  return { ...r, timedOut: !text || !result, finished: last };
 };
+
+/**
+ * Add an answer to a question's accepted list (or an alias to an existing answer).
+ * Re-reads the question first so concurrent additions are not lost.
+ */
+function addAnswer(questionId, { answer, alias, aliasOf }) {
+  const fresh = parseQuestion(q.question.get(questionId));
+  if (!fresh) throw new Error('Question not found');
+  const text = String(answer || '').trim().slice(0, 80);
+  if (!text) throw new Error('Empty answer');
+  // Already accepted (e.g. two players had the same new answer at once)?
+  const existing = scoring.matchAnswer(text, fresh.answers, fresh.prompt);
+  if (existing >= 0 && !Number.isInteger(aliasOf)) return { question: fresh, index: existing };
+  let index;
+  if (Number.isInteger(aliasOf) && fresh.answers[aliasOf]) {
+    index = aliasOf;
+    const a = fresh.answers[index];
+    a.aliases = [...new Set([...(a.aliases || []), text])];
+  } else {
+    fresh.answers.push({ answer: text, aliases: alias && alias !== text ? [String(alias).slice(0, 80)] : [], weight: 0.3 });
+    index = fresh.answers.length - 1;
+  }
+  q.setAnswers.run(JSON.stringify(fresh.answers), questionId);
+  return { question: fresh, index };
+}
+
+/**
+ * For an answer that isn't on the list: ask Claude (if configured), once per distinct
+ * answer. If Claude says it's correct, it's added to the list for everyone.
+ * Returns the updated question, or null when it stays unrecognized.
+ */
+async function refereeAnswer(question, raw) {
+  if (!config.judgeEnabled || !config.anthropicKey) return null;
+  const norm = scoring.normalize(raw);
+  if (!norm || norm.length > 60) return null;
+  let verdict = q.judgment.get(question.id, norm);
+  if (!verdict) {
+    const v = await judgeAnswer(question.prompt, question.answers.map((a) => a.answer), raw);
+    if (!v) return null; // no verdict (error/timeout): don't cache, admin can review
+    q.saveJudgment.run(question.id, norm, v.valid ? 1 : 0, v.canonical, v.reason);
+    if (!v.valid) return null;
+    const sameIdx = v.sameAs ? question.answers.findIndex((a) => a.answer === v.sameAs) : -1;
+    if (sameIdx >= 0) addAnswer(question.id, { answer: raw.trim(), aliasOf: sameIdx });
+    else addAnswer(question.id, { answer: v.canonical, alias: raw.trim() });
+    return parseQuestion(q.question.get(question.id));
+  }
+  return verdict.valid ? parseQuestion(q.question.get(question.id)) : null;
+}
 
 function secondsLeft(play, now = Date.now()) {
   if (!play.shown_at) return config.secondsPerQuestion;
@@ -158,7 +207,7 @@ function secondsLeft(play, now = Date.now()) {
 function expireIfNeeded(play, dive) {
   let current = play;
   while (!current.finished && current.shown_at && secondsLeft(current) < -config.graceSeconds) {
-    recordAnswer(current, dive.questions[current.position], null);
+    recordAnswer(current, dive.questions[current.position], null, null);
     current = q.playById.get(current.id);
   }
   return current;
@@ -187,7 +236,12 @@ function nextQuestion(date, playerId) {
   };
 }
 
-function submitAnswer(date, playerId, position, raw) {
+/**
+ * Submit an answer. An accepted answer locks in and scores; an answer that isn't
+ * accepted lets the player try again until the time runs out. An empty answer is
+ * sent by the client when the timer hits zero and locks in a Segfault.
+ */
+async function submitAnswer(date, playerId, position, raw) {
   const dive = getDive(date);
   if (!dive) return { error: 'No dive is available today.' };
   let play = q.play.get(date, playerId);
@@ -197,18 +251,45 @@ function submitAnswer(date, playerId, position, raw) {
   if (play.position !== Number(position) || !play.shown_at) {
     return { error: 'That question is no longer active.', stale: true };
   }
-  const question = dive.questions[play.position];
-  const timedOut = secondsLeft(play) < -config.graceSeconds;
-  const result = recordAnswer(play, question, timedOut ? null : raw);
+  const receivedAt = Date.now();
+  let question = parseQuestion(q.question.get(dive.questions[play.position].id)) || dive.questions[play.position];
+  const text = raw == null ? '' : String(raw).trim().slice(0, 100);
+  const timedOut = !text || secondsLeft(play, receivedAt) < -config.graceSeconds;
+
+  let result = null;
+  if (!timedOut) {
+    result = scoreAnswer(question, text);
+    if (result.index < 0) {
+      const updated = await refereeAnswer(question, text);
+      // The play may have moved on while we waited (e.g. a second tab).
+      const now = q.playById.get(play.id);
+      if (now.position !== play.position || now.finished) return { error: 'That question is no longer active.', stale: true };
+      if (updated) {
+        question = updated;
+        result = scoreAnswer(question, text);
+      }
+    }
+    if (result.index < 0) {
+      q.insertMiss.run(play.id, question.id, text, scoring.normalize(text));
+      return {
+        retry: true,
+        typed: text,
+        secondsLeft: Math.max(0, secondsLeft(play)),
+        message: 'Not an accepted answer. Try again!',
+      };
+    }
+  }
+
+  const locked = recordAnswer(play, question, timedOut ? null : text, timedOut ? null : result);
   const stats = answerStats(question).sort((a, b) => b.share - a.share);
   return {
-    timedOut: result.timedOut,
-    finished: result.finished,
-    points: result.tier.points,
-    tier: result.tier.id,
-    matched: result.index >= 0 ? question.answers[result.index].answer : null,
-    sharePct: result.share == null ? null : Math.round(result.share * 1000) / 10,
-    popular: stats.slice(0, 3).map((s) => s.answer),
+    timedOut: locked.timedOut,
+    finished: locked.finished,
+    points: locked.tier.points,
+    tier: locked.tier.id,
+    matched: locked.index >= 0 ? question.answers[locked.index].answer : null,
+    sharePct: locked.share == null ? null : Math.round(locked.share * 1000) / 10,
+    popular: stats.slice(0, 3).map((x) => x.answer),
     score: q.playById.get(play.id).score,
   };
 }
@@ -229,7 +310,8 @@ function results(date, playerId) {
     level: scoring.levelFor(play.score).name,
     players: scores.length,
     percentile,
-    questions: dive.questions.map((question, i) => {
+    questions: dive.questions.map((dq, i) => {
+      const question = parseQuestion(q.question.get(dq.id)) || dq;
       const row = rows.find((r) => r.position === i);
       const stats = answerStats(question);
       const byShare = [...stats].sort((a, b) => b.share - a.share);
@@ -244,6 +326,8 @@ function results(date, playerId) {
         popular: byShare.slice(0, 5).map((s) => ({ answer: s.answer, pct: Math.round(s.share * 1000) / 10 })),
         rare: rare.slice(-12).reverse().map((s) => s.answer),
         totalAnswers: question.answers.length,
+        // Every accepted answer with how rare it is, most common first.
+        all: byShare.map((s) => ({ answer: s.answer, pct: Math.round(s.share * 10000) / 100, tier: s.tier, mine: !!row && row.answer_index === s.index })),
       };
     }),
   };
@@ -260,36 +344,22 @@ function status(date, playerId) {
   };
 }
 
-/** Admin: accept a previously unrecognized answer, and give points to players who typed it. */
+/** Admin: answers players tried that weren't accepted, minus ones that match by now. */
+function unrecognized() {
+  const cache = new Map();
+  return q.unrecognized.all().filter((row) => {
+    if (!cache.has(row.question_id)) cache.set(row.question_id, parseQuestion(q.question.get(row.question_id)));
+    const question = cache.get(row.question_id);
+    return question && scoring.matchAnswer(row.raw, question.answers, question.prompt) < 0;
+  });
+}
+
+/** Admin: accept an unrecognized answer, as a new answer or as another name for one. */
 function acceptUnrecognized(questionId, norm, { answer, aliasOf }) {
-  const question = parseQuestion(q.question.get(questionId));
-  if (!question) throw new Error('Question not found');
-  const rows = q.invalidRows.all(questionId, norm);
-  if (!rows.length) throw new Error('Nothing to accept');
-  let index;
-  if (Number.isInteger(aliasOf) && question.answers[aliasOf]) {
-    index = aliasOf;
-    const a = question.answers[index];
-    a.aliases = [...new Set([...(a.aliases || []), String(answer || rows[0].raw).trim()])];
-  } else {
-    question.answers.push({ answer: String(answer || rows[0].raw).trim().slice(0, 80), aliases: [], weight: 1 });
-    index = question.answers.length - 1;
-  }
-  db.exec('BEGIN');
-  try {
-    q.updateQuestion.run(question.prompt, question.category, question.difficulty, JSON.stringify(question.answers), questionId);
-    const stats = answerStats(question)[index];
-    const tier = scoring.TIERS.find((t) => t.id === stats.tier);
-    for (const row of rows) {
-      q.fixAnswer.run(index, tier.id, tier.points, row.id);
-      q.addScore.run(tier.points, row.play_id);
-    }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
-  return { updated: rows.length };
+  const out = addAnswer(questionId, { answer, aliasOf });
+  q.dismissMisses.run(questionId, norm);
+  q.saveJudgment.run(questionId, norm, 1, answer, 'Accepted by admin');
+  return { ok: true, index: out.index };
 }
 
 module.exports = {
@@ -305,5 +375,7 @@ module.exports = {
   submitAnswer,
   results,
   status,
+  addAnswer,
+  unrecognized,
   acceptUnrecognized,
 };
