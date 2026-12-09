@@ -46,50 +46,86 @@ function show(view) {
 
 const tierById = (id) => cfg.tiers.find((t) => t.id === id) || cfg.tiers[cfg.tiers.length - 1];
 
-// ---------- board art: the O(1) chip ----------
+// ---------- hero: a live hash table ----------
 
-function drawBoard(svg) {
-  const W = svg.clientWidth || 500;
-  const H = svg.clientHeight || 400;
-  const cw = Math.min(W * 0.42, 230);
-  const ch = Math.min(H * 0.78, 300);
-  const cx = W * 0.55 - cw / 2;
-  const cy = (H - ch) / 2;
-  const pitch = ch / 8;
-  let out = '';
-  // traces from each pin to the board edges, with vias
-  for (let i = 0; i < 7; i++) {
-    const y = cy + pitch * (i + 1);
-    const lx = cx - 14;
-    const rx = cx + cw + 14;
-    const bendL = 26 + (i % 3) * 14;
-    const yL = y + (i - 3) * 6;
-    out += `<path d="M${lx} ${y} H${lx - bendL} L${lx - bendL - 18} ${yL} H0" fill="none" stroke="var(--copper)" stroke-width="3" opacity=".85"/>`;
-    out += `<circle cx="${lx - bendL - 18}" cy="${yL}" r="4.5" fill="var(--gold)" stroke="#0b2a1c" stroke-width="2"/>`;
-    const bendR = 22 + ((6 - i) % 3) * 16;
-    const yR = y - (i - 3) * 8;
-    out += `<path d="M${rx} ${y} H${rx + bendR} L${rx + bendR + 18} ${yR} H${W}" fill="none" stroke="var(--copper)" stroke-width="3" opacity=".85"/>`;
-    if (i % 2 === 0) out += `<circle cx="${rx + bendR + 18}" cy="${yR}" r="4.5" fill="var(--gold)" stroke="#0b2a1c" stroke-width="2"/>`;
+const HV_COMMON = ['quicksort', 'linked list', 'mutex', 'TCP', 'binary search', 'stack', 'malloc', 'ALU', 'cache', 'git commit',
+  'hash map', 'heap', 'Dijkstra', 'merge sort', 'Linux', 'pointer', 'recursion', 'RAM', 'semaphore', 'bubble sort', 'printf',
+  'page table', 'BFS', 'DFS', 'deadlock', 'register', 'compiler', 'kernel', 'thread', 'array'];
+const HV_RARE = ['Stalin sort', 'TempleOS', 'dancing links', 'pivot_root', 'Kogge-Stone', 'Duff\'s device', 'rerere', 'MMIX',
+  'Plankalkül', 'UD2', 'HAMMER', 'Zobrist hashing', 'negabinary', 'Toffoli gate', 'Cheney\'s algorithm', 'SoftICE', 'SIMH'];
+const HV_BUCKETS = 8;
+let hvTable = [];
+let hvCount = 0;
+let hvTimer = 0;
+
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (const ch of str) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 0x01000193) >>> 0;
   }
-  // pins
-  for (let i = 0; i < 7; i++) {
-    const y = cy + pitch * (i + 1);
-    const tier = seenTiers[i];
-    const fill = tier ? `var(--t-${tier})` : '#c9ccd0';
-    out += `<rect x="${cx - 16}" y="${y - 5}" width="18" height="10" rx="1.5" fill="${fill}"/>`;
-    out += `<rect x="${cx + cw - 2}" y="${y - 5}" width="18" height="10" rx="1.5" fill="#c9ccd0"/>`;
-    out += `<text x="${cx + 12}" y="${y + 4}" font-family="IBM Plex Mono, monospace" font-size="10" fill="#7d858a">${i + 1}</text>`;
-    out += `<text x="${cx + cw - 12}" y="${y + 4}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#7d858a">${14 - i}</text>`;
+  return h >>> 0;
+}
+
+const hvTier = (len) => ['o1', 'ologn', 'onlogn', 'on2', 'o2n', 'onfact'][Math.min(5, Math.max(0, len - 1))];
+
+function hvRender(hit, fresh, solo) {
+  const narrow = innerWidth < 500;
+  const maxShown = narrow ? 2 : 3;
+  $('hvTable').innerHTML = hvTable.map((chain, i) => {
+    const tier = hvTier(chain.length);
+    const shown = chain.slice(-maxShown);
+    const nodes = shown.map((w, k) => {
+      const isNew = i === hit && k === shown.length - 1 && fresh;
+      return `<span class="hv-node t-${tier} ${isNew ? 'new' : ''} ${chain.length === 1 && solo && isNew ? 'o1' : ''}">${esc(w)}</span>`;
+    }).join('');
+    const more = chain.length > maxShown ? `<span class="hv-more">+${chain.length - maxShown}</span>` : '';
+    const tag = i === hit && solo ? '<span class="hv-tag">O(1)</span>' : '';
+    return `<div class="hv-row ${i === hit ? 'hit' : ''}"><span class="hv-addr">0x${(i * 8).toString(16).padStart(2, '0')}</span><span class="hv-chain">${more}${nodes}${tag}</span></div>`;
+  }).join('');
+  const collisions = hvTable.reduce((s, c) => s + Math.max(0, c.length - 1), 0);
+  $('hvNote').textContent = `collisions: ${collisions}`;
+}
+
+function hvStep() {
+  hvCount++;
+  if (hvCount % 22 === 0) {
+    // rehash: start over with an empty table
+    hvTable = Array.from({ length: HV_BUCKETS }, () => []);
+    $('hvWord').textContent = '"…"';
+    $('hvHash').textContent = 'rehash';
+    $('hvIdx').textContent = '–';
+    hvRender(-1, false, false);
+    return;
   }
-  // package
-  out += `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="6" fill="url(#chipG)" stroke="#000" stroke-width="2"/>`;
-  out += `<path d="M${cx + cw / 2 - 14} ${cy} a14 14 0 0 0 28 0" fill="#0c0d0e"/>`;
-  out += `<circle cx="${cx + 22}" cy="${cy + 24}" r="5" fill="#0c0d0e"/>`;
-  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 - 4}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-weight="700" font-size="${Math.round(cw / 3.6)}" fill="#45c8ff">O(1)</text>`;
-  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 + 30}" text-anchor="middle" font-family="IBM Plex Sans Condensed, sans-serif" font-weight="600" font-size="${Math.round(cw / 11)}" fill="#d7dadc" letter-spacing="1">HASHILLION</text>`;
-  out += `<text x="${cx + cw / 2}" y="${cy + ch / 2 + 52}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="${Math.round(cw / 17)}" fill="#7d858a">${esc(status ? `Dive #${status.number}` : '')}</text>`;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = `<defs><linearGradient id="chipG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e31"/><stop offset="1" stop-color="#121415"/></linearGradient></defs>${out}`;
+  let word;
+  const empty = hvTable.map((c, i) => (c.length ? -1 : i)).filter((i) => i >= 0);
+  if (hvCount % 5 === 0 && empty.length) {
+    // a rare answer: pick one that really hashes into an empty bucket
+    word = HV_RARE.find((w) => empty.includes(fnv1a(w) % HV_BUCKETS)) || HV_RARE[hvCount % HV_RARE.length];
+  } else {
+    const used = new Set(hvTable.flat());
+    const pool = HV_COMMON.filter((w) => !used.has(w));
+    word = pool[Math.floor(Math.random() * pool.length)] || HV_COMMON[0];
+  }
+  const h = fnv1a(word);
+  const idx = h % HV_BUCKETS;
+  const solo = hvTable[idx].length === 0;
+  hvTable[idx].push(word);
+  $('hvWord').textContent = `"${word}"`;
+  $('hvHash').textContent = `0x${h.toString(16).padStart(8, '0')}`;
+  $('hvIdx').textContent = idx;
+  hvRender(idx, true, solo);
+}
+
+function startHashViz() {
+  hvTable = Array.from({ length: HV_BUCKETS }, () => []);
+  hvRender(-1, false, false);
+  clearInterval(hvTimer);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // pre-fill a little so it never looks empty
+  for (let i = 0; i < 6; i++) hvStep();
+  if (!reduced) hvTimer = setInterval(() => { if (!$('home').classList.contains('hidden')) hvStep(); }, 1400);
 }
 
 // ---------- oscilloscope ----------
@@ -151,7 +187,6 @@ function drawScope(svg) {
   svg.innerHTML = out;
 }
 
-const boardRo = new ResizeObserver(() => drawBoard($('boardArt')));
 const scopeRo = new ResizeObserver(() => drawScope($('scopeSvg')));
 
 // ---------- home ----------
@@ -181,7 +216,6 @@ function renderHome() {
     $('startText').textContent = 'Start today\'s dive';
     $('startNote').textContent = '';
   }
-  drawBoard($('boardArt'));
 }
 
 $('startBtn').addEventListener('click', () => {
@@ -626,7 +660,7 @@ function startCountdown() {
     renderLegend();
     renderTimerLeds();
     renderShaft();
-    boardRo.observe($('boardArt'));
+    startHashViz();
     scopeRo.observe($('scopeSvg'));
     status = await api('GET', '/api/today');
     renderHome();
