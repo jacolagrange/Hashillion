@@ -475,6 +475,11 @@ function checkRule(rule, input) {
     // n is Fibonacci iff 5n²+4 or 5n²−4 is a perfect square
     const sq = (v) => { const r = isqrt(v); return r * r === v; };
     ok = sq(5n * n * n + 4n) || (n > 0n && sq(5n * n * n - 4n));
+  } else if (rule === 'perfect-cube') {
+    let r = BigInt(Math.round(Math.cbrt(Number(n))));
+    while (r * r * r > n) r--;
+    while ((r + 1n) ** 3n <= n) r++;
+    ok = r * r * r === n;
   } else if (rule === 'triangular') {
     const v = 8n * n + 1n;
     const r = isqrt(v);

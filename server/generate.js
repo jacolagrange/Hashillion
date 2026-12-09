@@ -118,7 +118,7 @@ function extractJson(text) {
 }
 
 /** Clean up a question so it is safe to store. Throws if it is unusable. */
-const RULES = ['prime', 'power-of-two', 'fibonacci', 'perfect-square', 'triangular', 'perfect-number'];
+const RULES = ['prime', 'power-of-two', 'fibonacci', 'perfect-square', 'perfect-cube', 'triangular', 'perfect-number'];
 
 function sanitizeQuestion(input) {
   const prompt = String(input.prompt || '').trim().slice(0, 200);
