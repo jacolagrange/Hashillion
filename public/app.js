@@ -70,16 +70,14 @@ function fnv1a(str) {
 const hvTier = (len) => ['o1', 'ologn', 'onlogn', 'on2', 'o2n', 'onfact'][Math.min(5, Math.max(0, len - 1))];
 
 function hvRender(hit, fresh, solo) {
-  const narrow = innerWidth < 500;
-  const maxShown = narrow ? 2 : 3;
   $('hvTable').innerHTML = hvTable.map((chain, i) => {
     const tier = hvTier(chain.length);
-    const shown = chain.slice(-maxShown);
+    const shown = chain;
     const nodes = shown.map((w, k) => {
       const isNew = i === hit && k === shown.length - 1 && fresh;
       return `<span class="hv-node t-${tier} ${isNew ? 'new' : ''} ${chain.length === 1 && solo && isNew ? 'o1' : ''}">${esc(w)}</span>`;
     }).join('');
-    const more = chain.length > maxShown ? `<span class="hv-more">+${chain.length - maxShown}</span>` : '';
+    const more = '';
     const tag = i === hit && solo ? '<span class="hv-tag">O(1)</span>' : '';
     return `<div class="hv-row ${i === hit ? 'hit' : ''}"><span class="hv-addr">0x${(i * 8).toString(16).padStart(2, '0')}</span><span class="hv-chain">${more}${nodes}${tag}</span></div>`;
   }).join('');
@@ -533,14 +531,13 @@ function renderResults(r) {
   const rows = r.questions.map((q, i) => {
     const tier = tierById(q.tier);
     const ghosts = COLLISIONS[q.tier] || 0;
-    const shown = Math.min(ghosts, window.innerWidth < 640 ? 2 : 4);
     let chain;
     if (q.tier === 'invalid') {
       chain = `<span class="node t-invalid"><span class="val">${q.yourAnswer ? esc(q.yourAnswer) : 'timeout'}</span><span class="nx"></span></span><span class="wire"></span><span class="gnd">${GND}<span>SEGFAULT</span></span>`;
     } else {
       chain = `<span class="node t-${esc(tier.id)}"><span class="val">${esc(q.matched || q.yourAnswer)}</span><span class="nx"></span></span>`;
-      for (let g = 0; g < shown; g++) chain += '<span class="wire"></span><span class="coll" title="another player"></span>';
-      if (ghosts > shown) chain += `<span class="more-n">+${ghosts - shown}</span>`;
+      // every collision is a real node in the chain; nodes shrink so the list always fits
+      for (let g = 0; g < ghosts; g++) chain += '<span class="wire"></span><span class="coll" title="another player"><span class="nx"></span></span>';
       chain += `<span class="wire"></span><span class="gnd">${GND}<span>${ghosts ? 'NULL' : 'NO COLLISION'}</span></span>`;
     }
     return `
