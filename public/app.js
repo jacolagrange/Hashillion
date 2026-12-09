@@ -200,6 +200,7 @@ function renderHome() {
 $('startBtn').addEventListener('click', () => {
   dive = null;
   seenTiers = [];
+  current = null;
   if (status.finished) loadResults();
   else nextQuestion();
 });
@@ -209,11 +210,71 @@ async function startPractice() {
     const r = await api('POST', '/api/practice/new');
     dive = r.dive;
     seenTiers = [];
+    current = null;
     nextQuestion();
   } catch (err) { toast(err.message); }
 }
 $('practiceBtn').addEventListener('click', startPractice);
 $('againBtn').addEventListener('click', startPractice);
+
+// ---------- the dive: 10 m per point, 7,000 m for a perfect 700 ----------
+
+const LAYERS = ['Userland', 'Libraries', 'System calls', 'Kernel', 'Drivers', 'Firmware', 'Microcode', 'Silicon'];
+const METERS_PER_POINT = 10;
+const MAX_DEPTH = 7000;
+let shownDepth = 0;
+
+function renderShaft() {
+  const shaft = $('shaft');
+  shaft.querySelectorAll('.layer').forEach((n) => n.remove());
+  LAYERS.forEach((name, i) => {
+    const el = document.createElement('div');
+    el.className = 'layer';
+    el.style.setProperty('--i', i);
+    el.innerHTML = `<b>${esc(name)}</b>${i * 1000} m`;
+    el.dataset.i = i;
+    shaft.append(el);
+  });
+}
+
+const layerAt = (m) => LAYERS[Math.min(LAYERS.length - 1, Math.floor(m / 1000))];
+
+function setDepth(points, animate = true) {
+  const target = Math.min(MAX_DEPTH, points * METERS_PER_POINT);
+  const from = shownDepth;
+  shownDepth = target;
+  const pct = (target / MAX_DEPTH) * 100;
+  const probe = $('probe');
+  if (!animate) probe.style.transition = 'none';
+  probe.style.setProperty('--p', pct);
+  if (!animate) { void probe.offsetWidth; probe.style.transition = ''; }
+  $('shaft').querySelectorAll('.layer').forEach((el) => el.classList.toggle('passed', Number(el.dataset.i) * 1000 <= target));
+  $('depthLayer').textContent = layerAt(target).toUpperCase();
+  // the board scrolls up as you go deeper
+  document.body.style.backgroundPosition = `0 ${-target / 6}px, 0 ${-target / 6}px, 0 0`;
+  // count the meters up, and let a few bubbles rise
+  const start = performance.now();
+  const step = (now) => {
+    const t = animate ? Math.min(1, (now - start) / 1100) : 1;
+    const v = Math.round(from + (target - from) * (1 - (1 - t) ** 3));
+    $('depthM').textContent = `${v.toLocaleString('en-US')} m`;
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  if (animate && target > from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (let i = 0; i < 6; i++) {
+      setTimeout(() => {
+        const b = document.createElement('span');
+        b.className = 'bubble';
+        b.style.top = `calc(${pct}% - ${i * 6}px)`;
+        if (innerWidth <= 760) { b.style.top = '-4px'; b.style.left = `calc(${pct}% + ${i * 3}px)`; }
+        b.style.setProperty('--dx', `${(Math.random() * 14 - 7).toFixed(1)}px`);
+        $('shaft').append(b);
+        setTimeout(() => b.remove(), 1500);
+      }, 120 + i * 140);
+    }
+  }
+}
 
 // ---------- play ----------
 
@@ -244,8 +305,12 @@ async function nextQuestion() {
   try {
     const q = await api('POST', '/api/play/next', dive ? { dive } : undefined);
     if (q.finished) return loadResults();
+    const first = !current || $('play').classList.contains('hidden');
     current = q;
     show('play');
+    if (first) setDepth(q.score, false);
+    const mod = $('module');
+    mod.classList.remove('descend'); void mod.offsetWidth; mod.classList.add('descend');
     $('qRef').textContent = `${dive ? 'PRACTICE' : 'U1'} · PROMPT ${q.position + 1}/${q.total}`;
     $('qCat').textContent = q.category.toUpperCase();
     $('qDiff').textContent = q.difficulty;
@@ -348,6 +413,8 @@ function reveal(r, typed) {
   }
   $('vPop').textContent = r.info ? r.info : (r.popular?.length ? `Most common: ${r.popular.join(', ')}` : '');
   $('score').textContent = r.score;
+  setDepth(r.score);
+  $('vDepth').textContent = r.points ? `▼ ${r.points * METERS_PER_POINT} m deeper` : 'no descent';
   $('scopeCh').textContent = `CH1 ${tier.id === 'invalid' ? 'NO SIGNAL' : tier.name}`;
   renderPins(current.position + 1);
   scopeTier = tier.id === 'invalid' ? null : tier.id;
@@ -386,6 +453,7 @@ function renderResults(r) {
   $('resSub').innerHTML = [
     r.practice ? '<span class="chip">practice: doesn\'t affect the daily stats</span>' : `<span class="chip">${r.players} player${r.players === 1 ? '' : 's'} today</span>`,
     !r.practice && r.players > 1 ? `<span class="chip">beat ${r.percentile}% of players</span>` : '',
+    `<span class="chip" style="color:var(--t-o1);border-color:var(--t-o1)">▼ ${(r.score * METERS_PER_POINT).toLocaleString('en-US')} m · ${esc(layerAt(r.score * METERS_PER_POINT))}</span>`,
     o1 ? `<span class="chip t-o1" style="color:var(--t-o1);border-color:var(--t-o1)">${o1}× O(1)</span>` : '',
     best && best.points > 0 ? `<span class="chip">best pick: ${esc(best.matched || best.yourAnswer)}</span>` : '',
   ].join('');
@@ -477,7 +545,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('shee
 
 function shareText(r) {
   const squares = r.questions.map((q) => SHARE_EMOJI[q.tier] || '⬜').join('');
-  return `${cfg.gameName} ${r.practice ? 'random dive' : `#${r.number}`} · ${r.score}/${r.max}\n${squares}\n${r.level}\n${location.origin}`;
+  return `${cfg.gameName} ${r.practice ? 'random dive' : `#${r.number}`} · ${r.score}/${r.max}\n${squares}\n▼ ${(r.score * METERS_PER_POINT).toLocaleString('en-US')} m (${layerAt(r.score * METERS_PER_POINT)}) · ${r.level}\n${location.origin}`;
 }
 
 $('shareBtn').addEventListener('click', async () => {
@@ -517,6 +585,7 @@ function startCountdown() {
     $('footName').textContent = cfg.gameName.toUpperCase();
     renderLegend();
     renderTimerLeds();
+    renderShaft();
     boardRo.observe($('boardArt'));
     scopeRo.observe($('scopeSvg'));
     status = await api('GET', '/api/today');

@@ -111,10 +111,10 @@ Put it behind a reverse proxy such as Caddy or nginx for HTTPS.
 ## How scoring works
 
 For each prompt, every accepted answer has a *weight*, which is a guess at how often people say it.
-The weights act as 100 imaginary players. An answer's share is:
+The weights act as 1,000 imaginary players, so a few early players can't reshuffle the tiers. An answer's share is:
 
 ```
-share = (weight / total weight × 100 + real players who said it) / (100 + real valid answers)
+share = (weight / total weight × 1000 + real players who said it) / (1000 + real valid answers)
 ```
 
 Answers are ranked by share. The pinned answer, or the rarest one if none is pinned, is the only `O(1)`. The rest is split by rank: top 10% `O(n!)`, next 12% `O(2ⁿ)`, next 15% `O(n²)`, next 20% `O(n log n)`, and the remainder `O(log n)`. Each of these gets at least 10 answers. Ties are broken by weight, then by a stable random order. Your answer is scored when you submit it, against everyone who answered before you.

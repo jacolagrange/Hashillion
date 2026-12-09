@@ -55,6 +55,20 @@ test('recognises answers the way a person would write them', () => {
   assert.equal(answerOf('Name a git subcommand', 'cherry pick'), 'cherry-pick');
 });
 
+test('forgives missing or extra brackets and punctuation', () => {
+  assert.equal(answerOf('Name a C++ standard library header', '<vector'), '<vector>');
+  assert.equal(answerOf('Name a C++ standard library header', 'vector>'), '<vector>');
+  assert.equal(answerOf('Name a function from the C standard library', 'printf('), 'printf');
+  assert.equal(answerOf('Name a function from the C standard library', 'malloc();'), 'malloc');
+  assert.equal(answerOf('Name an ELF section or segment', 'text'), '.text');
+  assert.equal(answerOf('Name an ELF section or segment', '.got.plt'), '.got.plt');
+  assert.equal(answerOf('Name a GCC or Clang compiler flag', 'O2'), '-O2');
+  assert.equal(answerOf('Name a GCC or Clang compiler flag', '--Wall'), '-Wall');
+  assert.equal(answerOf('Name a C++ keyword', 'static cast'), 'static_cast');
+  assert.equal(answerOf('Name a C++ keyword', 'reinterpret-cast'), 'reinterpret_cast');
+  assert.equal(answerOf('Name a CPU microarchitecture (codename)', 'zen2'), 'Zen 2');
+});
+
 test('stays strict where one character changes the meaning', () => {
   assert.equal(answerOf('Name an x86 instruction mnemonic', 'jle'), 'JLE');
   assert.equal(answerOf('Name an x86 instruction mnemonic', 'jl'), 'JL');
@@ -94,8 +108,8 @@ test('rank-based tiers: at least 10 per tier from 51 answers', () => {
 test('real answers gradually outweigh the priors', () => {
   // A rare answer per the priors stays rare with no players...
   assert.ok(s.shareOf(1, 1000, 0, 0) < 0.005);
-  // ...but becomes common if half of 1000 real players say it.
-  assert.ok(s.shareOf(1, 1000, 500, 1000) > 0.3);
+  // ...but becomes common if half of 10,000 real players say it.
+  assert.ok(s.shareOf(1, 1000, 5000, 10000) > 0.3);
 });
 
 test('levels cover the score range', () => {

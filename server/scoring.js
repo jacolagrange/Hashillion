@@ -48,8 +48,12 @@ function rankTiers(m) {
 
 const INVALID = { id: 'invalid', name: 'Segfault', label: 'Time ran out without an accepted answer', points: 0 };
 
-/** Number of imaginary players whose answers come from the popularity priors. */
-const PRIOR_PLAYERS = 100;
+/**
+ * Number of imaginary players whose answers come from the popularity priors.
+ * High enough that a handful of early players can't reshuffle the tiers; after
+ * about a thousand real answers to a prompt, real data dominates.
+ */
+const PRIOR_PLAYERS = 1000;
 
 /** Rank titles for a total score (max 700). */
 const LEVELS = [
@@ -228,7 +232,8 @@ function buildIndex(answers, prompt) {
   });
   const lengths = answers.map((a) => normalize(a.answer).length).sort((x, y) => x - y);
   const median = lengths.length ? lengths[Math.floor(lengths.length / 2)] : 0;
-  const index = { prompt, filler, entries, exact, strict: median <= 5 };
+  const promptWords = new Set(words(prompt || ''));
+  const index = { prompt, filler, promptWords, entries, exact, strict: median <= 5 };
   indexCache.set(answers, index);
   return index;
 }
@@ -265,16 +270,27 @@ function matchAnswer(input, answers, prompt = '') {
         }
       }
     }
-    if (found.size === 1) return [...found.keys()][0];
-    if (found.size > 1) {
-      // Accept only if one match is clearly the whole answer and the others are
-      // pieces of it (e.g. "binary search tree" also contains "tree").
+    // Typing several different answers at once is rejected.
+    let winner = -1;
+    if (found.size === 1) {
+      winner = [...found.keys()][0];
+    } else if (found.size > 1) {
+      // Allowed only if the others are pieces of the longest match
+      // (e.g. "binary search tree" also contains "tree").
       const [best, second] = [...found.entries()].sort((x, y) => y[1] - x[1]);
       const bestKeys = idx.entries.filter((e) => e.index === best[0]).map((e) => e.key);
       const covered = [...found.keys()].filter((a) => a !== best[0]).every((a) => idx.entries
         .filter((e) => e.index === a).some((e) => bestKeys.some((bk) => bk.includes(e.key))));
-      if (best[1] > second[1] && covered) return best[0];
-      return -1;
+      if (best[1] > second[1] && covered) winner = best[0];
+      else return -1;
+    }
+    if (winner >= 0) {
+      // The answer must be a real part of what was typed, not one short word in a
+      // sentence of nonsense ("not a real answer" is not the logic gate NOT).
+      const typedLen = ws.filter((w) => !idx.promptWords.has(w)).join('').length || 1;
+      const len = found.get(winner);
+      const enough = len >= 4 ? len / typedLen >= 1 / 3 : len / typedLen >= 0.6;
+      return enough ? winner : -1;
     }
   }
 

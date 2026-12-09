@@ -508,6 +508,17 @@ const questions = [
   ]),
 ];
 
+// More questions, kept in their own files.
+for (const file of ['./questions-2']) {
+  for (const x of require(file)) {
+    const question = q(x.prompt, x.category, x.difficulty, x.answers);
+    const pin = question.answers.find((a) => a.answer === x.pinned);
+    if (!pin) throw new Error(`Pinned answer "${x.pinned}" not found in "${x.prompt}"`);
+    pin.pinned = true;
+    questions.push(question);
+  }
+}
+
 // Merge the extra answer lists (kept in separate files so they are easy to extend).
 const extras = {};
 for (const file of ['./extra-answers-1', './extra-answers-2', './extra-answers-3', './extra-answers-4']) {
@@ -529,6 +540,7 @@ for (const question of questions) {
 // The one answer per question that is always O(1).
 const pinned = require('./pinned');
 for (const question of questions) {
+  if (question.answers.some((a) => a.pinned)) continue;
   const name = pinned[question.prompt];
   if (!name) throw new Error(`No pinned O(1) answer for "${question.prompt}"`);
   const a = question.answers.find((x) => x.answer === name);
