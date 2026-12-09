@@ -76,6 +76,25 @@ test('forgives missing or extra brackets and punctuation', () => {
   assert.equal(answerOf('Name a CPU microarchitecture (codename)', 'zen2'), 'Zen 2');
 });
 
+test('numbers can be typed as expressions', () => {
+  assert.equal(s.evalInteger('2^31-1'), 2147483647n);
+  assert.equal(s.evalInteger('2**63'), 9223372036854775808n);
+  assert.equal(s.evalInteger('1<<20'), 1048576n);
+  assert.equal(s.evalInteger('10^9+7'), 1000000007n);
+  assert.equal(s.evalInteger('1e9+7'), 1000000007n);
+  assert.equal(s.evalInteger('(2^61)-1'), 2305843009213693951n);
+  assert.equal(s.evalInteger('2^3^2'), 512n);
+  assert.equal(s.evalInteger('7/2'), null);
+  assert.equal(s.evalInteger('2^99999'), null);
+  assert.equal(s.evalInteger('rm -rf'), null);
+  assert.equal(answerOf('Name a prime number', '2^31-1'), '2147483647');
+  assert.equal(answerOf('Name a power of two', '2^63'), '9223372036854775808');
+  assert.equal(answerOf('Name a power of two', '2^10'), '1024');
+  assert.equal(answerOf('Name a well-known TCP or UDP port number', '2^16-1'), null);
+  assert.equal(s.checkRule('prime', '2^61-1'), '2305843009213693951');
+  assert.equal(s.checkRule('power-of-two', '1<<40'), '1099511627776');
+});
+
 test('stays strict where one character changes the meaning', () => {
   assert.equal(answerOf('Name an x86 instruction mnemonic', 'jle'), 'JLE');
   assert.equal(answerOf('Name an x86 instruction mnemonic', 'jl'), 'JL');

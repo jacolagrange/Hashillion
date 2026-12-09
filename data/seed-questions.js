@@ -304,7 +304,7 @@ const questions = [
     'isalpha:1', 'isdigit:1', 'isspace:0.5', 'isupper:0.5', 'islower:0.5', 'isalnum:0.5', 'ispunct:0.2', 'toupper:1.5', 'tolower:1.5',
     'fseek:1', 'ftell:0.8', 'rewind:0.3', 'feof:1', 'ferror:0.3', 'fflush:1', 'setvbuf:0.1', 'setbuf:0.1', 'remove:0.3', 'rename:0.2',
     'tmpfile:0.1', 'tmpnam:0.05', 'perror:0.8', 'fgetc:0.8', 'fputc:0.5', 'getc:0.5', 'putc:0.3', 'ungetc:0.1', 'vprintf:0.2', 'vfprintf:0.1',
-    'vsnprintf:0.2', 'setjmp:0.3', 'longjmp:0.3', 'signal:0.5', 'raise:0.2', 'assert:2', 'va_start:0.3', 'va_arg:0.3', 'va_end:0.2', 'va_copy:0.05',
+    'vsnprintf:0.2', 'setjmp|setjump|set jump:0.3', 'longjmp|longjump|long jump:0.3', 'signal:0.5', 'raise:0.2', 'assert:2', 'va_start:0.3', 'va_arg:0.3', 'va_end:0.2', 'va_copy:0.05',
     'aligned_alloc:0.1', 'quick_exit:0.02', 'at_quick_exit:0.01', 'thrd_create:0.05', 'mtx_lock:0.05', 'cnd_wait:0.02', 'call_once:0.02',
     'atomic_load:0.05', 'atomic_fetch_add:0.05', 'wcslen:0.05', 'mbstowcs:0.05', 'wctomb:0.02', 'mblen:0.02', 'setlocale:0.1', 'localeconv:0.02',
     'fegetround:0.01', 'feclearexcept:0.01', 'nan:0.02', 'isnan:0.2', 'isinf:0.1', 'fma:0.05', 'cbrt:0.05', 'erf:0.02', 'tgamma:0.02', 'lgamma:0.02',
@@ -550,7 +550,7 @@ for (const file of fs.readdirSync(bankDir).filter((f) => f.endsWith('.js')).sort
 
 // Merge the extra answer lists (kept in separate files so they are easy to extend).
 const extras = {};
-for (const file of ['./extra-answers-1', './extra-answers-2', './extra-answers-3', './extra-answers-4']) {
+for (const file of ['./extra-answers-1', './extra-answers-2', './extra-answers-3', './extra-answers-4', './extra-answers-5']) {
   for (const [prompt, list] of Object.entries(require(file))) extras[prompt] = [...(extras[prompt] || []), ...list];
 }
 for (const question of questions) {

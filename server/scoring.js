@@ -250,6 +250,13 @@ function buildIndex(answers, prompt) {
  */
 function matchAnswer(input, answers, prompt = '') {
   if (!String(input || '').trim()) return -1;
+  // "2^31-1" means 2147483647: match the value of a typed arithmetic expression.
+  const value = expressionValue(input);
+  if (value !== null) {
+    const idx0 = buildIndex(answers, prompt);
+    if (idx0.exact.has(value)) return idx0.exact.get(value);
+    return -1; // an expression is a number, never a word answer
+  }
   const idx = buildIndex(answers, prompt);
   const typedKeys = keysOf(input, idx.filler, { plural: true });
   if (!typedKeys.length) return -1;
@@ -336,14 +343,119 @@ function levelFor(score) {
 }
 
 /**
+ * Evaluate a typed integer expression exactly, e.g. "2^31-1", "2**63", "1<<20",
+ * "10^9+7", "1e9+7", "(2^61)-1". Returns a BigInt, or null if it isn't one.
+ * Supports + - * / % ^ ** << >> and parentheses; division must be exact.
+ */
+function evalInteger(input) {
+  const src = String(input || '').trim().replace(/[\s,_']/g, '').replace(/\*\*/g, '^').replace(/×/g, '*').replace(/−/g, '-');
+  if (!src || src.length > 60 || !/^[0-9e+\-*/%^()<>]+$/i.test(src) || !/[0-9]/.test(src)) return null;
+  const tokens = src.match(/\d+e\d+|\d+|<<|>>|[+\-*/%^()]/gi);
+  if (!tokens || tokens.join('') !== src) return null;
+  let i = 0;
+  const peek = () => tokens[i];
+  const take = () => tokens[i++];
+  const num = (t) => {
+    const m = /^(\d+)e(\d+)$/i.exec(t);
+    if (m) return BigInt(m[1]) * 10n ** BigInt(m[2]);
+    return BigInt(t);
+  };
+  const limit = (v) => { if (v.toString().length > 100) throw new Error('too big'); return v; };
+  function primary() {
+    const t = take();
+    if (t === '(') { const v = shift(); if (take() !== ')') throw new Error(')'); return v; }
+    if (t === '-') return -power();
+    if (t === '+') return power();
+    if (t !== undefined && /^\d/.test(t)) return num(t);
+    throw new Error('bad');
+  }
+  function power() {
+    const base = primary();
+    if (peek() === '^') {
+      take();
+      const exp = power(); // right-associative
+      if (exp < 0n || exp > 4096n) throw new Error('exp');
+      return limit(base ** exp);
+    }
+    return base;
+  }
+  function product() {
+    let v = power();
+    while (['*', '/', '%'].includes(peek())) {
+      const op = take();
+      const r = power();
+      if (op === '*') v = limit(v * r);
+      else if (r === 0n || (op === '/' && v % r !== 0n)) throw new Error('div');
+      else v = op === '/' ? v / r : v % r;
+    }
+    return v;
+  }
+  function sum() {
+    let v = product();
+    while (peek() === '+' || peek() === '-') v = take() === '+' ? v + product() : v - product();
+    return v;
+  }
+  function shift() {
+    let v = sum();
+    while (peek() === '<<' || peek() === '>>') {
+      const op = take();
+      const r = sum();
+      if (r < 0n || r > 4096n) throw new Error('shift');
+      v = op === '<<' ? limit(v << r) : v >> r;
+    }
+    return v;
+  }
+  try {
+    const v = shift();
+    return i === tokens.length ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** If the typed text is an arithmetic expression (not just a plain number), its value as a string. */
+function expressionValue(input) {
+  const t = String(input || '').trim();
+  if (/^[0-9\s,_']+$/.test(t)) return null; // plain numbers are matched as typed
+  const v = evalInteger(t);
+  return v === null || v < 0n ? null : v.toString();
+}
+
+/**
  * Number questions can have a rule, so any correct number counts even if it
  * isn't on the list (it is then added to the list). Returns the number as a
  * canonical string, or null.
  */
+/** Deterministic Miller-Rabin, exact for every n below 3.3 × 10^24 (and very reliable above). */
+function isProbablePrime(n) {
+  if (n < 2n) return false;
+  const small = [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n];
+  for (const p of small) if (n % p === 0n) return n === p;
+  let d = n - 1n;
+  let r = 0;
+  while (d % 2n === 0n) { d /= 2n; r++; }
+  const powmod = (b, e, m) => {
+    let x = 1n;
+    b %= m;
+    while (e > 0n) { if (e & 1n) x = (x * b) % m; b = (b * b) % m; e >>= 1n; }
+    return x;
+  };
+  outer: for (const a of small) {
+    let x = powmod(a, d, n);
+    if (x === 1n || x === n - 1n) continue;
+    for (let i = 1; i < r; i++) {
+      x = (x * x) % n;
+      if (x === n - 1n) continue outer;
+    }
+    return false;
+  }
+  return true;
+}
+
 function checkRule(rule, input) {
-  const t = String(input || '').trim().replace(/[\s,_']/g, '');
-  if (!/^[0-9]{1,30}$/.test(t)) return null;
-  const n = BigInt(t);
+  const v = evalInteger(input);
+  if (v === null || v < 0n) return null;
+  const n = v;
   const isqrt = (v) => {
     if (v < 2n) return v;
     let x = BigInt(Math.floor(Math.sqrt(Number(v))));
@@ -353,9 +465,7 @@ function checkRule(rule, input) {
   };
   let ok = false;
   if (rule === 'prime') {
-    if (n < 2n || n > 10n ** 12n) return null;
-    ok = n === 2n || (n % 2n !== 0n);
-    for (let d = 3n; ok && d * d <= n; d += 2n) if (n % d === 0n) ok = false;
+    ok = isProbablePrime(n);
   } else if (rule === 'power-of-two') {
     ok = n > 0n && (n & (n - 1n)) === 0n;
   } else if (rule === 'perfect-square') {
@@ -377,6 +487,8 @@ function checkRule(rule, input) {
 
 module.exports = {
   checkRule,
+  evalInteger,
+  expressionValue,
   TIERS,
   INVALID,
   LEVELS,
