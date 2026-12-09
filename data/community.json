@@ -35,5 +35,11 @@
     "prompt": "Name a famous tech company",
     "answer": "ASML",
     "tier": "onlogn"
+  },
+  {
+    "prompt": "Name a famous computer scientist",
+    "answer": "Terry .A Davis",
+    "tier": "o1",
+    "info": "Now, there was a ******, who came up with this idea: cout << \"Hello\" << endl;, well that's pretty ******licious."
   }
 ]
