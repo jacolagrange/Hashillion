@@ -391,14 +391,33 @@ function status(date, playerId) {
  * Start a random practice dive: 7 random questions, avoiding today's daily dive and
  * the next week's (when the bank is big enough), spread over categories.
  */
-function newPractice(playerId) {
+/** The topic group of a category (unknown categories go to "other"). */
+function groupOf(category) {
+  const g = config.topicGroups.find((x) => x.categories.includes(category));
+  return g ? g.id : 'other';
+}
+
+/** Topic groups with how many questions each has, for the random-dive picker. */
+function topics() {
+  const counts = {};
+  for (const row of q.allQuestions.all()) counts[groupOf(row.category)] = (counts[groupOf(row.category)] || 0) + 1;
+  const list = config.topicGroups.map((g) => ({ id: g.id, name: g.name, count: counts[g.id] || 0 }));
+  if (counts.other) list.push({ id: 'other', name: 'Other', count: counts.other });
+  return { topics: list.filter((t) => t.count > 0) };
+}
+
+function newPractice(playerId, groups) {
   const crypto = require('node:crypto');
   const key = `P-${playerId.slice(0, 8)}-${crypto.randomBytes(6).toString('hex')}`;
   const today = todayDate();
   const avoid = new Set();
   getDive(today); // make sure today's dive exists
   for (const row of q.divesBetween.all(today, addDays(today, 7))) for (const id of JSON.parse(row.question_ids)) avoid.add(id);
-  const all = q.allQuestions.all().map(parseQuestion);
+  const wanted = Array.isArray(groups) && groups.length ? new Set(groups.map(String)) : null;
+  const all = q.allQuestions.all().map(parseQuestion).filter((x) => !wanted || wanted.has(groupOf(x.category)));
+  if (all.length < config.diveLength) {
+    return { error: `Those topics have only ${all.length} questions together. Pick a few more topics.` };
+  }
   const shuffle = (arr) => {
     const a = [...arr];
     for (let i = a.length - 1; i > 0; i--) {
@@ -412,7 +431,7 @@ function newPractice(playerId) {
   const picked = [];
   const cats = new Set();
   for (const x of fresh) if (picked.length < config.diveLength && !cats.has(x.category)) { picked.push(x); cats.add(x.category); }
-  for (const x of [...fresh, ...rest]) if (picked.length < config.diveLength && !picked.includes(x)) picked.push(x);
+  for (const x of [...fresh, ...rest, ...shuffle(all)]) if (picked.length < config.diveLength && !picked.includes(x)) picked.push(x);
   if (picked.length < config.diveLength) return { error: 'Not enough questions for a practice dive.' };
   const order = { easy: 0, medium: 1, hard: 2 };
   picked.sort((a, b) => (order[a.difficulty] ?? 1) - (order[b.difficulty] ?? 1));
@@ -445,6 +464,7 @@ module.exports = {
   isPractice,
   practiceOwner,
   newPractice,
+  topics,
   addDays,
   isDate,
   suggestDive,

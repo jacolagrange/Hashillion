@@ -185,3 +185,20 @@ test('random practice dives: unlimited, separate from the daily stats', async ()
   const theirs = await other('POST', '/api/play/next', { dive: 'P-00000000-000000000000' });
   assert.equal(theirs.body.position, 0);
 });
+
+test('random dives can be limited to chosen topics', async () => {
+  const call = client();
+  const { body } = await call('GET', '/api/topics');
+  const math = body.topics.find((t) => t.id === 'math');
+  assert.ok(math && math.count >= 7);
+  const config = require('../server/config');
+  const cats = config.topicGroups.find((g) => g.id === 'math').categories;
+  const r = await call('POST', '/api/practice/new', { topics: ['math'] });
+  for (let i = 0; i < 7; i++) {
+    const next = await call('POST', '/api/play/next', { dive: r.body.dive });
+    assert.ok(cats.includes(next.body.category), `${next.body.category} is a maths category`);
+    await call('POST', '/api/play/answer', { dive: r.body.dive, position: i, answer: '' });
+  }
+  const tiny = await call('POST', '/api/practice/new', { topics: ['nope'] });
+  assert.equal(tiny.status, 400);
+});

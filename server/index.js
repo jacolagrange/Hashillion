@@ -137,7 +137,8 @@ function diveKey(req, res, pid) {
   return game.today();
 }
 
-app.post('/api/practice/new', handle((req, res) => game.newPractice(playerId(req, res))));
+app.get('/api/topics', handle(() => game.topics()));
+app.post('/api/practice/new', handle((req, res) => game.newPractice(playerId(req, res), req.body?.topics)));
 app.post('/api/play/next', handle((req, res) => {
   const pid = playerId(req, res);
   return game.nextQuestion(diveKey(req, res, pid), pid);

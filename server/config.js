@@ -17,6 +17,21 @@ module.exports = {
   /** Set JUDGE=off to only accept answers on the list. */
   judgeEnabled: (process.env.JUDGE || 'on') !== 'off',
   judgeTimeoutMs: 8000,
+  /**
+   * Topic groups that players can pick for a random dive. Every question
+   * category belongs to one group; unknown categories fall under "Other".
+   */
+  topicGroups: [
+    { id: 'math', name: 'Mathematics', categories: ['Mathematics', 'Theory', 'Data representation'] },
+    { id: 'algo', name: 'Algorithms & data structures', categories: ['Algorithms', 'Data structures'] },
+    { id: 'lowlevel', name: 'Low-level & systems', categories: ['Systems', 'Memory', 'Assembly', 'Low-level', 'Concurrency', 'Compilers'] },
+    { id: 'arch', name: 'Computer architecture & hardware', categories: ['Computer architecture', 'Hardware', 'Digital logic'] },
+    { id: 'lang', name: 'Programming languages', categories: ['Languages', 'C and C++'] },
+    { id: 'ml', name: 'Machine learning & AI', categories: ['Machine learning', 'AI'] },
+    { id: 'netsec', name: 'Networking & security', categories: ['Networking', 'Security'] },
+    { id: 'tools', name: 'Tools & software engineering', categories: ['Tools', 'Software engineering', 'Databases', 'Graphics'] },
+    { id: 'history', name: 'History & CS culture', categories: ['History'] },
+  ],
   /** Questions per daily dive. */
   diveLength: 7,
   /** Seconds a player gets per question. */

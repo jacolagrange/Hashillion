@@ -194,17 +194,66 @@ $('startBtn').addEventListener('click', () => {
   else nextQuestion();
 });
 
-async function startPractice() {
+// ---------- random dive: topic picker ----------
+
+let topicList = [];
+const loadSaved = () => { try { return JSON.parse(localStorage.getItem('hashillion.topics') || 'null'); } catch { return null; } };
+const saveTopics = (ids) => { try { localStorage.setItem('hashillion.topics', JSON.stringify(ids)); } catch { /* private mode */ } };
+const chosenTopics = () => [...document.querySelectorAll('#topicList input:checked')].map((i) => i.value);
+
+function updatePickerNote() {
+  const ids = chosenTopics();
+  const n = topicList.filter((t) => ids.includes(t.id)).reduce((s, t) => s + t.count, 0);
+  $('pickerStart').disabled = n < cfg.diveLength;
+  $('pickerNote').textContent = !ids.length ? 'Pick at least one topic.'
+    : n < cfg.diveLength ? `Only ${n} questions in these topics, pick a few more.`
+    : `${n} questions to draw from.`;
+}
+
+async function openPicker() {
   try {
-    const r = await api('POST', '/api/practice/new');
+    if (!topicList.length) topicList = (await api('GET', '/api/topics')).topics;
+  } catch (err) { return toast(err.message); }
+  const saved = loadSaved();
+  $('topicList').innerHTML = topicList.map((t) => `
+    <label class="topic">
+      <input type="checkbox" value="${esc(t.id)}" ${!saved || saved.includes(t.id) ? 'checked' : ''}>
+      <span class="box"></span><span class="name">${esc(t.name)}</span><span class="count">${t.count}</span>
+    </label>`).join('');
+  updatePickerNote();
+  $('picker').classList.remove('hidden');
+  $('sheetBg').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  $('pickerStart').focus({ preventScroll: true });
+  $('picker').scrollTop = 0;
+}
+
+function closePicker() {
+  $('picker').classList.add('hidden');
+  $('sheetBg').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+
+async function startPractice() {
+  const ids = chosenTopics();
+  saveTopics(ids);
+  try {
+    const r = await api('POST', '/api/practice/new', { topics: ids });
+    closePicker();
     dive = r.dive;
     seenTiers = [];
     current = null;
     nextQuestion();
   } catch (err) { toast(err.message); }
 }
-$('practiceBtn').addEventListener('click', startPractice);
-$('againBtn').addEventListener('click', startPractice);
+
+$('topicList').addEventListener('change', updatePickerNote);
+$('topicsAll').addEventListener('click', () => { document.querySelectorAll('#topicList input').forEach((i) => { i.checked = true; }); updatePickerNote(); });
+$('topicsNone').addEventListener('click', () => { document.querySelectorAll('#topicList input').forEach((i) => { i.checked = false; }); updatePickerNote(); });
+$('pickerClose').addEventListener('click', closePicker);
+$('pickerStart').addEventListener('click', startPractice);
+$('practiceBtn').addEventListener('click', openPicker);
+$('againBtn').addEventListener('click', openPicker);
 
 // ---------- the dive: 10 m per point, 7,000 m for a perfect 700 ----------
 
@@ -458,7 +507,7 @@ function renderResults(r) {
       chain = `<span class="node t-invalid"><span class="val">${q.yourAnswer ? esc(q.yourAnswer) : 'timeout'}</span><span class="nx"></span></span><span class="wire"></span><span class="gnd">${GND}<span>SEGFAULT</span></span>`;
     } else {
       chain = `<span class="node t-${esc(tier.id)}"><span class="val">${esc(q.matched || q.yourAnswer)}</span><span class="nx"></span></span>`;
-      for (let g = 0; g < shown; g++) chain += '<span class="wire"></span><span class="ghost" title="another player"></span>';
+      for (let g = 0; g < shown; g++) chain += '<span class="wire"></span><span class="coll" title="another player"></span>';
       if (ghosts > shown) chain += `<span class="more-n">+${ghosts - shown}</span>`;
       chain += `<span class="wire"></span><span class="gnd">${GND}<span>${ghosts ? 'NULL' : 'NO COLLISION'}</span></span>`;
     }
@@ -529,8 +578,12 @@ function closeSheet() {
 
 $('sheetSearch').addEventListener('input', renderSheetList);
 $('sheetClose').addEventListener('click', closeSheet);
-$('sheetBg').addEventListener('click', closeSheet);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').classList.contains('hidden')) closeSheet(); });
+$('sheetBg').addEventListener('click', () => { closeSheet(); closePicker(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!$('sheet').classList.contains('hidden')) closeSheet();
+  if (!$('picker').classList.contains('hidden')) closePicker();
+});
 
 function shareText(r) {
   const squares = r.questions.map((q) => SHARE_EMOJI[q.tier] || '⬜').join('');

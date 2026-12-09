@@ -283,7 +283,7 @@
     .node .nx { border-left: 1.5px solid var(--t); display: grid; place-items: center; }
     .node .nx::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--t); }
     .wire { width: 18px; height: 3px; background: var(--copper); flex: none; }
-    .ghost { width: 34px; height: 30px; border: 1.5px dashed rgba(238, 240, 228, .25); border-radius: 7px; flex: none; }
+    .coll { width: 34px; height: 30px; border: 1.5px dashed rgba(238, 240, 228, .25); border-radius: 7px; flex: none; }
     .more-n { font-family: var(--mono); font-size: 12px; color: var(--silk-dim); padding: 0 6px; flex: none; }
     .gnd { display: inline-grid; justify-items: center; flex: none; }
     .gnd svg { width: 22px; height: 20px; }
@@ -301,7 +301,7 @@
       .row { padding-left: 18px; min-height: 106px; grid-template-columns: minmax(0, 1fr); }
       .row::before { width: 18px; }
       .row-score { grid-auto-flow: column; justify-content: start; align-items: center; gap: 12px; }
-      .ghost { width: 24px; height: 30px; }
+      .coll { width: 24px; height: 30px; }
       .wire { width: 12px; }
       .node { max-width: 64%; }
     }
@@ -314,6 +314,19 @@
     }
     @keyframes slide { from { transform: translateX(40px); opacity: 0; } }
     .sheet h2 { margin: 6px 0 4px; font-size: 28px; line-height: 1.1; }
+    .topic-actions { display: flex; gap: 8px; margin: 18px 0 10px; }
+    .topics { display: grid; gap: 8px; }
+    .topic { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--surface-line); cursor: pointer; transition: border-color .15s, background .15s; }
+    .topic:hover { border-color: rgba(238, 240, 228, .25); }
+    .topic input { position: absolute; opacity: 0; pointer-events: none; }
+    .topic .box { width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid rgba(238, 240, 228, .35); display: grid; place-items: center; flex: none; transition: background .15s, border-color .15s; }
+    .topic .box::after { content: ''; width: 10px; height: 6px; border-left: 2.5px solid #21170a; border-bottom: 2.5px solid #21170a; transform: rotate(-45deg) translate(1px, -1px); opacity: 0; }
+    .topic input:checked + .box { background: var(--copper-hi); border-color: var(--copper-hi); }
+    .topic input:checked + .box::after { opacity: 1; }
+    .topic input:focus-visible + .box { outline: 2px solid var(--copper-hi); outline-offset: 3px; }
+    .topic:has(input:checked) { border-color: rgba(240, 189, 110, .5); background: rgba(240, 189, 110, .07); }
+    .topic .name { font-weight: 600; font-size: 16.5px; }
+    .topic .count { margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--silk-dim); }
     .sheet-top { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
     .sheet .close { width: 44px; height: 44px; padding: 0; font-size: 22px; flex: none; }
     .sheet-sum { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0 14px; }
@@ -358,6 +371,17 @@
 </div>
 
 <div class="sheet-bg hidden" id="sheetBg"></div>
+<aside class="sheet picker hidden" id="picker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+  <div class="sheet-top">
+    <div><h2 id="pickerTitle">Random dive</h2><p class="muted" style="margin:4px 0 0">Pick the topics you want. 7 random prompts, as often as you like.</p></div>
+    <button class="btn ghost close" id="pickerClose" aria-label="Close">×</button>
+  </div>
+  <div class="topic-actions"><button class="btn small ghost" id="topicsAll" type="button">Select all</button><button class="btn small ghost" id="topicsNone" type="button">Clear</button></div>
+  <div class="topics" id="topicList"></div>
+  <p class="muted" id="pickerNote" style="min-height:22px;margin:12px 0"></p>
+  <button class="btn copper large" id="pickerStart" style="width:100%">Start random dive</button>
+</aside>
+
 <aside class="sheet hidden" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="sheet-top">
     <div><span class="silk" id="sheetRef">BUCKET [0]</span><h2 id="sheetTitle">—</h2></div>
