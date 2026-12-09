@@ -25,6 +25,8 @@ Inspired by [Krillion](https://krillion.io).
 ## Features
 
 - **Daily dive**: the same 7 prompts for everyone, starting at midnight in the timezone you set. Each player can play once a day, with no account needed.
+- **Unlimited random dives**: 7 random prompts, as many times as you like. They avoid today's prompts and the next week's, and don't affect the daily rarity stats.
+- **The dive**: every point takes you 10 m deeper, down through the computer stack from Userland to Silicon (7,000 m for a perfect score).
 - **Retry until time is up**: a wrong answer isn't locked in. You can keep guessing, and only a time-out is a `Segfault`.
 - **Rarity scoring**: answers are scored against what everyone else answered for that prompt. Until enough people have played, each answer's estimated popularity (its *weight*) fills in.
 - **Careful answer recognition** (`server/scoring.js`):
@@ -34,7 +36,7 @@ Inspired by [Krillion](https://krillion.io).
   - Typos are forgiven, including swapped letters ("unsgined").
   - Short answers stay exact, so `jl` and `jle` are different, and port numbers must match exactly.
   - Typing several answers at once is rejected.
-- **40 low-level sample questions with 4,000+ accepted answers**: algorithms, data structures, CPU internals, pipelines, caches, memory, digital logic, C/C++, x86, Linux, git, file systems and more. Some 275 rare answers come with a one-sentence explanation.
+- **58 low-level sample questions with 5,400+ accepted answers**: algorithms, data structures, CPU internals, pipelines, caches, memory, digital logic, C/C++, x86, Linux, git, file systems and more. Over 330 rare answers come with a one-sentence explanation.
 - **Results**: your answers drawn as a hash table (buckets, linked-list nodes, collision chains, NULL). Tap a bucket to see every accepted answer grouped by rarity, with search and explanations.
 - **Admin panel** at `/admin`:
   - **Schedule**: choose the 7 prompts for any day, or use *Suggest 7*. Days you leave open fill themselves automatically.

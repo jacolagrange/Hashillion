@@ -509,7 +509,7 @@ const questions = [
 ];
 
 // More questions, kept in their own files.
-for (const file of ['./questions-2']) {
+for (const file of ['./questions-2', './questions-3']) {
   for (const x of require(file)) {
     const question = q(x.prompt, x.category, x.difficulty, x.answers);
     const pin = question.answers.find((a) => a.answer === x.pinned);

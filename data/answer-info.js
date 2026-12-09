@@ -400,4 +400,95 @@ module.exports = {
     'Simula': 'Norwegian language from 1967 that introduced classes and objects.',
     'ISWIM': "Peter Landin's 1966 abstract language that influenced every functional language after it.",
   },
+
+  'Name a GCC or Clang compiler flag': {
+    '-fwrapv': 'Makes signed integer overflow wrap around (two\'s complement) instead of being undefined behaviour.',
+    '-ftrapv': 'Makes signed integer overflow abort the program instead of silently wrapping.',
+    '-fno-strict-aliasing': 'Stops the compiler from assuming that pointers of different types never point to the same memory; the Linux kernel builds with it.',
+    '-mno-red-zone': 'Disables the 128-byte area below the stack pointer, required for kernel code where interrupts can arrive at any time.',
+  },
+  'Name a debugger, profiler or reverse-engineering tool': {
+    'SoftICE': 'A legendary 1990s kernel-mode debugger for DOS and Windows that could freeze the whole operating system.',
+    'rr': "Mozilla's record-and-replay debugger: record a run once, then debug it backwards and forwards deterministically.",
+    'DynamoRIO': 'A dynamic binary instrumentation framework that rewrites code as it runs, used to build analysis tools.',
+  },
+  'Name a CPU microarchitecture (codename)': {
+    'NetBurst': "Intel's Pentium 4 design with a very long pipeline chasing high clock speeds, abandoned for the Core microarchitecture.",
+    'Larrabee': "Intel's x86-based GPU project that was cancelled as a graphics card but lived on as Xeon Phi.",
+    'Cell': 'The IBM/Sony/Toshiba processor in the PlayStation 3, with one PowerPC core and eight SPE vector cores.',
+  },
+  'Name a CPU exception, fault or interrupt': {
+    'Triple fault': 'A fault while handling a double fault; an x86 CPU then resets itself, often used to reboot quickly.',
+    'Double fault': 'Raised when the CPU hits an exception while trying to call the handler of an earlier one.',
+    'System management interrupt': 'An invisible interrupt that switches the CPU into System Management Mode, run by firmware.',
+  },
+  'Name a Linux kernel subsystem or feature': {
+    'Lockdep': 'The lock dependency validator that proves possible deadlocks from the order in which locks are taken.',
+    'sched_ext': 'Lets schedulers be written as eBPF programs and loaded at runtime; merged in Linux 6.12.',
+    'Landlock': 'An unprivileged sandboxing feature that lets a process restrict its own file and network access.',
+  },
+  'Name an ELF section or segment': {
+    '.jcr': 'Java Class Registration: a legacy section that GCJ (the GNU Java compiler) used to register classes.',
+    '.bss': 'Holds zero-initialised data; it takes no space in the file, only in memory. The name comes from "Block Started by Symbol".',
+    'PT_GNU_STACK': 'A segment whose flags tell the loader whether the stack may be executable.',
+  },
+  'Name a GPU or GPU-programming term': {
+    'Wavefront': "AMD's name for a group of 32 or 64 threads that execute in lockstep, like NVIDIA's warp.",
+    'Bank conflict': 'When several threads of a warp access different addresses in the same shared-memory bank, so their accesses are serialised.',
+    'TMA': 'Tensor Memory Accelerator: a Hopper-era unit that copies tiles between global and shared memory asynchronously.',
+  },
+  'Name a protocol or concept from the network stack below the application layer': {
+    "Karn's algorithm": "Ignores round-trip time samples from retransmitted segments, because it's ambiguous which copy was acknowledged.",
+    "Nagle's algorithm": 'Combines small TCP writes into fewer packets by waiting for outstanding data to be acknowledged.',
+    'BBR': "Google's congestion control that models bottleneck bandwidth and round-trip time instead of reacting to packet loss.",
+  },
+  'Name a non-cryptographic hash function or hashing technique': {
+    'Zobrist hashing': 'Hashes board positions in chess and Go engines by XOR-ing random numbers for each piece and square, so moves update the hash cheaply.',
+    'Fibonacci hashing': 'Multiplies the key by 2^64 divided by the golden ratio and keeps the top bits, spreading keys evenly.',
+    'Robin Hood hashing': 'Open addressing where a new key can steal the slot of a key that is closer to its home position, keeping probe lengths even.',
+  },
+  'Name a historic computer or computer model': {
+    'Kenbak-1': 'Often called the first personal computer (1971): 256 bytes of memory, programmed with switches, about 50 were made.',
+    'Setun': 'A Soviet computer from 1958 that used balanced ternary instead of binary.',
+    'Apollo Guidance Computer': 'Flew to the Moon with 2,048 words of RAM and rope core memory woven by hand.',
+  },
+  'Name a shell or terminal emulator': {
+    'Thompson shell': "The very first Unix shell, written by Ken Thompson in 1971; it introduced pipes and redirection.",
+    'rc': 'The Plan 9 shell by Tom Duff, with a cleaner syntax than the Bourne shell.',
+  },
+  'Name a text editor or IDE that programmers use': {
+    'TECO': 'Text Editor and Corrector from 1962; the first Emacs was a set of TECO macros.',
+    'ed': 'The original Unix line editor, famously described as "the standard text editor".',
+    'sam': "Rob Pike's editor for Plan 9, built around structural regular expressions.",
+  },
+  'Name a build system or build tool': {
+    'redo': "Designed by Daniel J. Bernstein: every target is built by its own small shell script, and dependencies are recorded as they're used.",
+    'tup': 'A build system that tracks file accesses to rebuild only what changed, without scanning the whole tree.',
+  },
+  'Name a virtual machine, emulator or hypervisor': {
+    'SIMH': 'Emulates historic computers like the PDP-11, VAX and IBM 1401, so old operating systems can still run.',
+    'Firecracker': "AWS's minimal virtual machine monitor that boots microVMs in milliseconds; it powers Lambda.",
+    'gVisor': "Google's application kernel that intercepts a container's system calls for extra isolation.",
+  },
+  'Name a famous bug, vulnerability, worm or outage': {
+    'Zune leap-year bug': 'On 31 December 2008 every Zune 30 froze because a loop converting days to years never ended on day 366.',
+    'Therac-25': 'A radiation therapy machine whose race condition gave patients massive overdoses in the 1980s.',
+    'Ariane 5': 'In 1996 a 64-bit float to 16-bit integer conversion overflowed and destroyed the rocket 37 seconds after launch.',
+    'xz backdoor': 'A backdoor hidden in the xz compression library in 2024 by a maintainer who had gained trust over years.',
+  },
+  'Name a memory allocator or garbage collection technique': {
+    "Cheney's algorithm": 'A copying collector that does a breadth-first copy of live objects using the to-space itself as the queue.',
+    'TLSF': 'Two-Level Segregated Fit: an allocator with O(1) malloc and free, popular in real-time systems.',
+    'Immix': 'A mark-region collector that combines fast bump allocation with defragmentation by small line-sized regions.',
+  },
+  'Name an ARM instruction mnemonic': {
+    'RBIT': 'Reverses the order of the bits in a register.',
+    'CBZ': 'Compare and branch if zero, in one instruction.',
+    'ADRP': 'Forms the address of a 4 KB page relative to the program counter; usually followed by an ADD or LDR for the offset.',
+  },
+  'Name a file or directory on a Linux system': {
+    '/proc/self/maps': 'Shows the memory map of the process that reads it: every mapped region with its permissions and file.',
+    '/dev/full': 'A device that always reports "disk full" on write, handy for testing error handling.',
+    '/lost+found': 'Where fsck puts recovered files that have lost their directory entry.',
+  },
 };
