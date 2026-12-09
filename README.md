@@ -32,7 +32,7 @@ module.exports = [
     c: 'Algorithms',                // category (see topicGroups in server/config.js)
     d: 'easy',                      // easy | medium | hard
     pin: 'XXXXX',             // the one rare O(1) answer
-    a: 'Quicksort|quick sort; XXXXX; XXXXX; ...; XXXXX',
+    a: 'XXXXX|YYYYY; XXXXX; XXXXX; ...; XXXXX',
     info: { 'XXXXX': 'Deletes every element that is out of order.' }, // optional
   },
 ];
