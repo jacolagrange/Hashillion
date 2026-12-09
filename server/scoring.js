@@ -97,8 +97,11 @@ const PROTECTED = new Set([
 
 const LEADING = new Set(['the', 'a', 'an']);
 
+const SYMBOLS = { 'π': ' pi ', 'φ': ' phi ', 'ϕ': ' phi ', 'τ': ' tau ', 'γ': ' gamma ', '∞': ' infinity ', '√': ' sqrt ', 'λ': ' lambda ', 'Ω': ' omega ', 'Θ': ' theta ', 'ε': ' epsilon ' };
+
 function words(input) {
   return String(input || '')
+    .replace(/[πφϕτγ∞√λΩΘε]/g, (c) => SYMBOLS[c])
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
@@ -154,7 +157,7 @@ function keysOf(text, filler, { plural = false } = {}) {
   }
   for (const f of forms) push(f.join(''));
   if (plural) {
-    for (const f of forms) {
+    for (const f of forms.filter((x) => x.length)) {
       const last = f[f.length - 1];
       const sing = singular(last);
       if (sing !== last) push([...f.slice(0, -1), sing].join(''));
@@ -332,7 +335,48 @@ function levelFor(score) {
   return level;
 }
 
+/**
+ * Number questions can have a rule, so any correct number counts even if it
+ * isn't on the list (it is then added to the list). Returns the number as a
+ * canonical string, or null.
+ */
+function checkRule(rule, input) {
+  const t = String(input || '').trim().replace(/[\s,_']/g, '');
+  if (!/^[0-9]{1,30}$/.test(t)) return null;
+  const n = BigInt(t);
+  const isqrt = (v) => {
+    if (v < 2n) return v;
+    let x = BigInt(Math.floor(Math.sqrt(Number(v))));
+    while (x * x > v) x--;
+    while ((x + 1n) * (x + 1n) <= v) x++;
+    return x;
+  };
+  let ok = false;
+  if (rule === 'prime') {
+    if (n < 2n || n > 10n ** 12n) return null;
+    ok = n === 2n || (n % 2n !== 0n);
+    for (let d = 3n; ok && d * d <= n; d += 2n) if (n % d === 0n) ok = false;
+  } else if (rule === 'power-of-two') {
+    ok = n > 0n && (n & (n - 1n)) === 0n;
+  } else if (rule === 'perfect-square') {
+    const r = isqrt(n);
+    ok = r * r === n;
+  } else if (rule === 'fibonacci') {
+    // n is Fibonacci iff 5n²+4 or 5n²−4 is a perfect square
+    const sq = (v) => { const r = isqrt(v); return r * r === v; };
+    ok = sq(5n * n * n + 4n) || (n > 0n && sq(5n * n * n - 4n));
+  } else if (rule === 'triangular') {
+    const v = 8n * n + 1n;
+    const r = isqrt(v);
+    ok = r * r === v;
+  } else if (rule === 'perfect-number') {
+    ok = [6n, 28n, 496n, 8128n, 33550336n, 8589869056n, 137438691328n, 2305843008139952128n].includes(n);
+  }
+  return ok ? n.toString() : null;
+}
+
 module.exports = {
+  checkRule,
   TIERS,
   INVALID,
   LEVELS,

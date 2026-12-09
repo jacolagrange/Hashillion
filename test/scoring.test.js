@@ -40,8 +40,15 @@ test('recognises answers the way a person would write them', () => {
   assert.equal(answerOf('Name a file system', 'ext4 file system'), 'ext4');
   assert.equal(answerOf('Name a component inside a CPU', 'registers'), 'Registers');
   assert.equal(answerOf('Name a component inside a CPU', 'arithmetic logic unit'), 'ALU');
-  assert.equal(answerOf('Name a C keyword', 'volitile'), 'volatile');
-  assert.equal(answerOf('Name a C keyword', 'unsgined'), 'unsigned');
+  assert.equal(answerOf('Name a C keyword or standard type', 'volitile'), 'volatile');
+  assert.equal(answerOf('Name a C keyword or standard type', 'unsgined'), 'unsigned');
+  assert.equal(answerOf('Name a C keyword or standard type', 'uint_64'), 'uint64_t');
+  assert.equal(answerOf('Name a C keyword or standard type', 'uint64_t'), 'uint64_t');
+  assert.equal(answerOf('Name a C keyword or standard type', 'size_t'), 'size_t');
+  assert.equal(answerOf('Name a C++ keyword or standard type', 'std::uint64_t'), 'uint64_t');
+  assert.equal(answerOf('Name a prime number', '13'), '13');
+  assert.equal(answerOf('Name a mathematical constant', 'π'), 'Pi');
+  assert.equal(answerOf('Name a mathematical constant', '√2'), 'Square root of 2');
   assert.equal(answerOf('Name a software design pattern', 'singleton pattern'), 'Singleton');
   assert.equal(answerOf('Name an operating system', 'temple os'), 'TempleOS');
   assert.equal(answerOf('Name a C or POSIX function for working with memory', 'memalign'), 'memalign');
@@ -64,8 +71,8 @@ test('forgives missing or extra brackets and punctuation', () => {
   assert.equal(answerOf('Name an ELF section or segment', '.got.plt'), '.got.plt');
   assert.equal(answerOf('Name a GCC or Clang compiler flag', 'O2'), '-O2');
   assert.equal(answerOf('Name a GCC or Clang compiler flag', '--Wall'), '-Wall');
-  assert.equal(answerOf('Name a C++ keyword', 'static cast'), 'static_cast');
-  assert.equal(answerOf('Name a C++ keyword', 'reinterpret-cast'), 'reinterpret_cast');
+  assert.equal(answerOf('Name a C++ keyword or standard type', 'static cast'), 'static_cast');
+  assert.equal(answerOf('Name a C++ keyword or standard type', 'reinterpret-cast'), 'reinterpret_cast');
   assert.equal(answerOf('Name a CPU microarchitecture (codename)', 'zen2'), 'Zen 2');
 });
 

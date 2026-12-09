@@ -301,6 +301,15 @@ async function submitAnswer(date, playerId, position, raw) {
         result = scoreAnswer(question, text);
       }
     }
+    if (result.index < 0 && question.rule) {
+      // A correct number that isn't on the list yet (e.g. a large prime).
+      const n = scoring.checkRule(question.rule, text);
+      if (n) {
+        question = addAnswer(question.id, { answer: n }).question;
+        question = parseQuestion(q.question.get(question.id));
+        result = scoreAnswer(question, text);
+      }
+    }
     if (result.index < 0) {
       q.insertMiss.run(play.id, question.id, text, scoring.normalize(text));
       return {

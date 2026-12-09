@@ -36,7 +36,7 @@ Inspired by [Krillion](https://krillion.io).
   - Typos are forgiven, including swapped letters ("unsgined").
   - Short answers stay exact, so `jl` and `jle` are different, and port numbers must match exactly.
   - Typing several answers at once is rejected.
-- **58 low-level sample questions with 5,400+ accepted answers**: algorithms, data structures, CPU internals, pipelines, caches, memory, digital logic, C/C++, x86, Linux, git, file systems and more. Over 330 rare answers come with a one-sentence explanation.
+- **A large sample bank**: low-level CS, tooling, maths and machine learning, each question with 51+ accepted answers: algorithms, data structures, CPU internals, pipelines, caches, memory, digital logic, C/C++, x86, Linux, git, file systems and more. Over 330 rare answers come with a one-sentence explanation.
 - **Results**: your answers drawn as a hash table (buckets, linked-list nodes, collision chains, NULL). Tap a bucket to see every accepted answer grouped by rarity, with search and explanations.
 - **Admin panel** at `/admin`:
   - **Schedule**: choose the 7 prompts for any day, or use *Suggest 7*. Days you leave open fill themselves automatically.

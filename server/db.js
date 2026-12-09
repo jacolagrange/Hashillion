@@ -79,6 +79,10 @@ db.exec(`
   );
 `);
 
+// Columns added after the first release.
+const cols = db.prepare('PRAGMA table_info(questions)').all().map((c) => c.name);
+if (!cols.includes('rule')) db.exec('ALTER TABLE questions ADD COLUMN rule TEXT');
+
 function parseQuestion(row) {
   if (!row) return null;
   return { ...row, answers: JSON.parse(row.answers) };
@@ -88,8 +92,9 @@ const q = {
   allQuestions: db.prepare('SELECT * FROM questions ORDER BY id DESC'),
   question: db.prepare('SELECT * FROM questions WHERE id = ?'),
   insertQuestion: db.prepare(
-    'INSERT INTO questions (prompt, category, difficulty, answers, source) VALUES (?, ?, ?, ?, ?)'
+    'INSERT INTO questions (prompt, category, difficulty, answers, source, rule) VALUES (?, ?, ?, ?, ?, ?)'
   ),
+  questionByPrompt: db.prepare('SELECT id FROM questions WHERE prompt = ?'),
   updateQuestion: db.prepare(
     'UPDATE questions SET prompt = ?, category = ?, difficulty = ?, answers = ? WHERE id = ?'
   ),

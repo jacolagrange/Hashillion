@@ -118,6 +118,8 @@ function extractJson(text) {
 }
 
 /** Clean up a question so it is safe to store. Throws if it is unusable. */
+const RULES = ['prime', 'power-of-two', 'fibonacci', 'perfect-square', 'triangular', 'perfect-number'];
+
 function sanitizeQuestion(input) {
   const prompt = String(input.prompt || '').trim().slice(0, 200);
   if (!prompt) throw new Error('Question has no prompt');
@@ -141,7 +143,9 @@ function sanitizeQuestion(input) {
   if (answers.length < 3) throw new Error(`"${prompt}" needs at least 3 accepted answers`);
   const difficulty = ['easy', 'medium', 'hard'].includes(input.difficulty) ? input.difficulty : 'medium';
   const category = String(input.category || 'General').trim().slice(0, 40) || 'General';
-  return { prompt, category, difficulty, answers };
+  const out = { prompt, category, difficulty, answers };
+  if (RULES.includes(input.rule)) out.rule = input.rule;
+  return out;
 }
 
 /**

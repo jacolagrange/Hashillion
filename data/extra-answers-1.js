@@ -64,7 +64,7 @@ module.exports = {
     'Stanford MIPS:0.02', 'ARM2:0.05', 'ARMv4|armv4t:0.02', 'LEG|legv8:0.1', 'IBM 1401:0.05',
   ],
 
-  'Name a C keyword': [
+  'Name a C keyword or standard type': [
     'asm:0.2', '_Decimal32:0.01', '_Decimal64:0.01', '_Decimal128:0.01', '_BitInt:0.05', 
   ],
 

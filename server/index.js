@@ -10,13 +10,17 @@ const scoring = require('./scoring');
 const { generateQuestions, sanitizeQuestion, chatPrompt, expandPrompt, parseAnswerLines, extractJson } = require('./generate');
 const seed = require('../data/seed-questions');
 
-// Load the sample questions the first time the server starts.
-if (q.countQuestions.get().n === 0) {
+// Load the sample questions: all of them on the first start, and any new ones
+// (by prompt) after an update, so pulling new questions needs no database reset.
+{
+  let added = 0;
   for (const raw of seed) {
+    if (q.questionByPrompt.get(raw.prompt)) continue;
     const s = sanitizeQuestion(raw);
-    q.insertQuestion.run(s.prompt, s.category, s.difficulty, JSON.stringify(s.answers), 'sample');
+    q.insertQuestion.run(s.prompt, s.category, s.difficulty, JSON.stringify(s.answers), 'sample', s.rule || null);
+    added++;
   }
-  console.log(`Loaded ${seed.length} sample questions.`);
+  if (added) console.log(`Loaded ${added} sample questions.`);
 }
 
 const app = express();
@@ -168,7 +172,7 @@ app.post('/api/admin/questions', handle((req) => {
   for (const raw of list) {
     const s = sanitizeQuestion(raw);
     const source = ['generated', 'manual'].includes(raw.source) ? raw.source : 'manual';
-    ids.push(Number(q.insertQuestion.run(s.prompt, s.category, s.difficulty, JSON.stringify(s.answers), source).lastInsertRowid));
+    ids.push(Number(q.insertQuestion.run(s.prompt, s.category, s.difficulty, JSON.stringify(s.answers), source, s.rule || null).lastInsertRowid));
   }
   return { ids };
 }));

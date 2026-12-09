@@ -130,4 +130,25 @@ module.exports = {
   'Name a version control system': [
     'Dimensions CM|serena dimensions:0.01', 'Team Coherence:0.005', 'QVCS:0.005', 'Razor:0.005', 'Git Annex|git-annex:0.05', 'DataLad:0.01', 'Quilt:0.05', 'Stacked Git|stgit:0.02', 'TopGit:0.01', ],
 
+
+  'Name a C keyword or standard type': [
+    'size_t:8', 'uint8_t|uint8|u8:4', 'uint16_t|uint16|u16:2', 'uint32_t|uint32|u32:4', 'uint64_t|uint64|uint_64|u64:4', 'int8_t|int8|i8:2', 'int16_t|int16:1.5',
+    'int32_t|int32|i32:3', 'int64_t|int64|int_64|i64:3', 'ssize_t:1', 'ptrdiff_t:0.8', 'intptr_t:0.8', 'uintptr_t:0.8', 'intmax_t:0.3', 'uintmax_t:0.3',
+    'int_fast32_t|int_fast8_t|int_fast16_t|int_fast64_t:0.1', 'int_least32_t|int_least8_t|int_least16_t|int_least64_t:0.05', 'uint_fast32_t|uint_fast8_t|uint_fast64_t:0.05',
+    'uint_least32_t|uint_least8_t|uint_least64_t:0.03', 'wchar_t:0.8', 'char16_t:0.2', 'char32_t:0.2', 'char8_t:0.1', 'FILE:2', 'va_list:0.5', 'time_t:1', 'clock_t:0.5',
+    'off_t:0.3', 'pid_t:0.5', 'max_align_t:0.1', 'nullptr_t:0.1', 'float_t:0.05', 'double_t:0.05', 'jmp_buf:0.2', 'sig_atomic_t:0.1', 'fpos_t:0.05', 'div_t:0.1',
+    'ldiv_t:0.03', 'mbstate_t:0.03', 'wint_t:0.05', 'atomic_int:0.2', 'mtx_t:0.05', 'thrd_t:0.05', 'cnd_t:0.02', 'errno_t:0.05', 'rsize_t:0.02', 'pthread_t:0.5',
+    'pthread_mutex_t:0.3', 'socklen_t:0.1', 'mode_t:0.1', 'uid_t:0.1', 'struct tm|tm:0.2', 'long long:2', 'long double:1', 'unsigned int|unsigned long:1', 'signed char:0.3',
+    'unsigned char:1', '__int128:0.2', '_Float16:0.05', '__fp16:0.02',
+  ],
+  'Name a C++ keyword or standard type': [
+    'std::string|string:10', 'size_t|std::size_t:6', 'uint64_t|uint64|uint_64|u64:3', 'uint32_t|uint32|u32:3', 'uint8_t|uint8|u8:2', 'uint16_t|uint16:1', 'int64_t|int64|int_64:2',
+    'int32_t|int32:2', 'int16_t|int16:0.8', 'int8_t|int8:0.8', 'std::byte|byte:0.5', 'std::nullptr_t|nullptr_t:0.2', 'ptrdiff_t:0.5', 'intptr_t:0.3', 'uintptr_t:0.3',
+    'std::string_view|string_view:1', 'std::vector|vector:8', 'std::map|map:3', 'std::array|array:2', 'std::pair|pair:2', 'std::tuple|tuple:1', 'std::optional|optional:1',
+    'std::variant|variant:0.8', 'std::any|any:0.3', 'std::unique_ptr|unique_ptr:2', 'std::shared_ptr|shared_ptr:2', 'std::weak_ptr|weak_ptr:0.5', 'std::function|function:1',
+    'std::span|span:0.3', 'std::thread|thread:0.8', 'std::mutex|mutex:0.8', 'std::atomic|atomic:0.5', 'std::initializer_list|initializer_list:0.3', 'std::ostream|ostream:0.3',
+    'std::istream|istream:0.2', 'std::max_align_t|max_align_t:0.03', 'std::float16_t|float16_t:0.02', 'std::bfloat16_t|bfloat16_t:0.01', 'std::expected|expected:0.2',
+    'std::bitset|bitset:0.5', 'std::complex|complex:0.2', 'std::chrono::duration|duration:0.1', 'std::deque|deque:0.5', 'std::set|set:1', 'std::unordered_map|unordered_map:1.5',
+    'long long:1', 'long double:0.5', 'unsigned int:0.5', 'signed char:0.1', 'unsigned char:0.3',
+  ],
 };

@@ -68,7 +68,7 @@ module.exports = {
     'Y86': 'A simplified x86-like ISA used for teaching in the textbook Computer Systems: A Programmer\'s Perspective.',
   },
 
-  'Name a C keyword': {
+  'Name a C keyword or standard type': {
     'restrict': 'A C99 pointer qualifier promising the compiler that no other pointer accesses the same object, enabling optimisations.',
     '_Generic': 'A C11 keyword for compile-time type-based selection, used to write type-generic macros.',
     'volatile': 'Tells the compiler a variable may change outside the program\'s control, so every read and write must really happen.',
@@ -249,7 +249,7 @@ module.exports = {
     'strtok': 'Splits a string into tokens; it keeps hidden state, so it is not thread-safe.',
   },
 
-  'Name a C++ keyword': {
+  'Name a C++ keyword or standard type': {
     'co_await': 'A C++20 coroutine keyword that suspends until an awaited operation is ready.',
     'consteval': 'C++20: marks an immediate function that must be evaluated at compile time.',
     'constinit': 'C++20: requires a static variable to be initialised at compile time.',

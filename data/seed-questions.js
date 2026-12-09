@@ -171,7 +171,7 @@ const questions = [
     'JH:0.1', 'HAVAL:0.1', 'Snefru:0.1', 'GOST|gost r 34.11-94:0.1', 'Poseidon:0.1', 'LM hash|lanman:0.2', 'NTLM:0.3', 'Yescrypt:0.1',
     'SHA-0:0.2', 'KangarooTwelve|k12:0.1', 'SipHash:0.2', 'MD6:0.2', 'HMAC:0.5', 'SHA-512/256:0.1', 'Lyra2:0.1', 'Balloon hashing:0.1', 'FSB:0.1',
   ]),
-  q('Name a C keyword', 'Languages', 'hard', [
+  q('Name a C keyword or standard type', 'Languages', 'hard', [
     'int:50', 'if:30', 'return:25', 'for:25', 'while:20', 'char:15', 'void:15', 'else:10', 'struct:12', 'float:10', 'double:8',
     'break:6', 'const:6', 'switch:5', 'case:4', 'static:5', 'unsigned:4', 'long:4', 'typedef:4', 'do:3', 'continue:3',
     'sizeof:4', 'default:2', 'enum:3', 'short:2', 'signed:1.5', 'union:2', 'extern:2', 'goto:3', 'volatile:2', 'register:1',
@@ -312,7 +312,7 @@ const questions = [
     'strtoimax:0.01', 'timespec_get:0.01', 'memccpy:0.02', 'strndup:0.05', 'memset_explicit:0.01', 'stdc_count_ones:0.01', 'ckd_add:0.01',
   ]),
 
-  q('Name a C++ keyword', 'C and C++', 'medium', [
+  q('Name a C++ keyword or standard type', 'C and C++', 'medium', [
     'class:40', 'int:30', 'template:15', 'virtual:12', 'namespace:12', 'public:12', 'private:10', 'const:10', 'new:8', 'delete:6',
     'auto:8', 'return:8', 'void:6', 'struct:6', 'this:5', 'protected:4', 'nullptr:4', 'constexpr:4', 'static:4', 'using:4',
     'typename:3', 'friend:3', 'operator:3', 'bool:3', 'if:3', 'for:3', 'while:2', 'try:2', 'catch:2', 'throw:2', 'explicit:1.5',
@@ -515,6 +515,35 @@ for (const file of ['./questions-2', './questions-3']) {
     const pin = question.answers.find((a) => a.answer === x.pinned);
     if (!pin) throw new Error(`Pinned answer "${x.pinned}" not found in "${x.prompt}"`);
     pin.pinned = true;
+    questions.push(question);
+  }
+}
+
+// The big question bank (data/bank/*.js), in a compact format:
+//   { p: prompt, c: category, d: difficulty, pin: 'O(1) answer', rule?: 'prime'|...,
+//     a: 'Most common|alias; Next answer; ...; Rarest', info?: { answer: 'sentence' } }
+// Answers are listed from most to least common; weights follow from the order.
+const fs = require('node:fs');
+const path = require('node:path');
+const bankDir = path.join(__dirname, 'bank');
+for (const file of fs.readdirSync(bankDir).filter((f) => f.endsWith('.js')).sort()) {
+  for (const x of require(path.join(bankDir, file))) {
+    const list = x.a.split(';').map((t) => t.trim()).filter(Boolean);
+    const answers = list.map((t, i) => {
+      const [answer, ...aliases] = t.split('|').map((v) => v.trim()).filter(Boolean);
+      return { answer, aliases, weight: Math.max(0.02, Math.round(60 * 0.88 ** i * 100) / 100) };
+    });
+    const pin = answers.find((a) => a.answer === x.pin);
+    if (!pin) throw new Error(`${file}: pinned answer "${x.pin}" not found in "${x.p}"`);
+    pin.pinned = true;
+    for (const [name, text] of Object.entries(x.info || {})) {
+      const a = answers.find((y) => y.answer === name);
+      if (!a) throw new Error(`${file}: explanation for unknown answer "${name}" in "${x.p}"`);
+      a.info = text;
+    }
+    if (questions.some((y) => y.prompt === x.p)) throw new Error(`${file}: duplicate prompt "${x.p}"`);
+    const question = { prompt: x.p, category: x.c, difficulty: x.d, answers };
+    if (x.rule) question.rule = x.rule;
     questions.push(question);
   }
 }
