@@ -96,12 +96,28 @@ app.get('/api/config', (req, res) => {
 });
 
 app.get('/api/today', handle((req, res) => game.status(game.today(), playerId(req, res))));
-app.post('/api/play/next', handle((req, res) => game.nextQuestion(game.today(), playerId(req, res))));
-app.post('/api/play/answer', handle((req, res) => {
-  const { position, answer } = req.body || {};
-  return game.submitAnswer(game.today(), playerId(req, res), position, answer ?? null);
+
+/** Which dive a request is about: today's daily dive, or one of the player's practice dives. */
+function diveKey(req, res, pid) {
+  const requested = req.body?.dive || req.query.dive;
+  if (requested && game.practiceOwner(String(requested), pid)) return String(requested);
+  return game.today();
+}
+
+app.post('/api/practice/new', handle((req, res) => game.newPractice(playerId(req, res))));
+app.post('/api/play/next', handle((req, res) => {
+  const pid = playerId(req, res);
+  return game.nextQuestion(diveKey(req, res, pid), pid);
 }));
-app.get('/api/play/results', handle((req, res) => game.results(game.today(), playerId(req, res))));
+app.post('/api/play/answer', handle((req, res) => {
+  const pid = playerId(req, res);
+  const { position, answer } = req.body || {};
+  return game.submitAnswer(diveKey(req, res, pid), pid, position, answer ?? null);
+}));
+app.get('/api/play/results', handle((req, res) => {
+  const pid = playerId(req, res);
+  return game.results(diveKey(req, res, pid), pid);
+}));
 
 // ---------- admin API ----------
 

@@ -43,6 +43,7 @@
       background: radial-gradient(circle at 40% 35%, #3a3f44, #0e1012 70%); box-shadow: 0 3px 0 #000, 0 0 0 3px rgba(0, 0, 0, .35);
       transition: transform .08s ease, box-shadow .08s ease;
     }
+    .switch .cap.red { background: radial-gradient(circle at 40% 35%, #e0573f, #8f1d10 70%); }
     .switch:active .cap { transform: translateY(2px); box-shadow: 0 1px 0 #000, 0 0 0 3px rgba(0, 0, 0, .35); }
     .switch .label { display: grid; }
     .switch .label b { font-size: 22px; line-height: 1.1; }
@@ -85,10 +86,14 @@
         <div class="start-row">
           <button class="switch" id="startBtn" disabled>
             <span class="body"><span class="cap"></span></span>
-            <span class="label"><span class="silk">SW1</span><b id="startText">Loading…</b></span>
+            <span class="label"><span class="silk">SW1 · DAILY</span><b id="startText">Loading…</b></span>
           </button>
-          <span class="muted" id="startNote"></span>
+          <button class="switch" id="practiceBtn">
+            <span class="body"><span class="cap red"></span></span>
+            <span class="label"><span class="silk">SW2 · UNLIMITED</span><b>Random dive</b></span>
+          </button>
         </div>
+        <p class="muted" id="startNote" style="margin:14px 0 0"></p>
       </div>
       <div class="board-fig"><svg id="boardArt" role="img" aria-label="A 14-pin chip labelled HX-7000 on a circuit board, one pin per prompt"></svg></div>
     </section>
@@ -329,6 +334,7 @@
 
     <div class="share-row">
       <button class="btn copper" id="shareBtn">Copy result</button>
+      <button class="btn" id="againBtn">Random dive ↻</button>
       <span class="countdown" id="countdown"></span>
     </div>
   </main>

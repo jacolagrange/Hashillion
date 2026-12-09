@@ -21,6 +21,16 @@ function addDays(date, days) {
   return d.toISOString().slice(0, 10);
 }
 
+/** Practice dives use keys like "P-<player prefix>-<random>" instead of a date. */
+function isPractice(key) {
+  return typeof key === 'string' && key.startsWith('P-');
+}
+
+/** A practice dive key belongs to the player whose id it starts with. */
+function practiceOwner(key, playerId) {
+  return isPractice(key) && /^P-[a-f0-9]{8}-[a-f0-9]{12}$/.test(key) && key.slice(2, 10) === playerId.slice(0, 8);
+}
+
 function isDate(s) {
   return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 }
@@ -81,6 +91,7 @@ function suggestDive(date) {
 /** The dive for a date. If the admin didn't choose one, one is picked and saved. */
 function getDive(date) {
   let row = q.dive.get(date);
+  if (!row && isPractice(date)) return null;
   if (!row) {
     const ids = suggestDive(date);
     if (ids.length < config.diveLength) return null;
@@ -94,31 +105,52 @@ function getDive(date) {
 
 /** Dive number: days since the first dive ever, starting at #1. */
 function diveNumber(date) {
-  const first = db.prepare('SELECT MIN(date) AS d FROM dives').get().d || date;
+  if (isPractice(date)) return 0;
+  const first = db.prepare("SELECT MIN(date) AS d FROM dives WHERE date NOT LIKE 'P-%'").get().d || date;
   return Math.round((Date.parse(date) - Date.parse(first)) / 86400000) + 1;
 }
 
-/** Share and count per accepted answer of a question, blending priors and real answers. */
+/** Stable pseudo-random number per question and answer, to break ties fairly. */
+function tieBreak(questionId, answer) {
+  let h = 2166136261;
+  for (const c of `${questionId}:${answer}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
+/**
+ * Share, count and tier of every accepted answer of a question.
+ * Answers are ranked from most to least common (real answers blended with the
+ * popularity priors). The pinned answer, or else the rarest, is the only O(1);
+ * the rest are split into tiers by rank.
+ */
 function answerStats(question) {
   const counts = new Map(q.answerCounts.all(question.id).map((r) => [r.answer_index, r.n]));
   const total = [...counts.values()].reduce((s, n) => s + n, 0);
   const totalWeight = question.answers.reduce((s, a) => s + a.weight, 0);
-  return question.answers.map((a, i) => {
+  const stats = question.answers.map((a, i) => {
     const count = counts.get(i) || 0;
     const share = scoring.shareOf(a.weight, totalWeight, count, total);
-    return { index: i, answer: a.answer, count, share, tier: scoring.tierFor(share).id };
+    return { index: i, answer: a.answer, count, share, weight: a.weight, tier: null };
   });
+  const order = [...stats].sort((x, y) => (y.share - x.share) || (y.weight - x.weight)
+    || (tieBreak(question.id, x.answer) - tieBreak(question.id, y.answer)));
+  let pinnedIdx = question.answers.findIndex((a) => a.pinned);
+  if (pinnedIdx < 0 && order.length) pinnedIdx = order[order.length - 1].index;
+  const ranked = order.filter((x) => x.index !== pinnedIdx);
+  const tiers = scoring.rankTiers(ranked.length);
+  ranked.forEach((x, r) => { x.tier = tiers[r]; });
+  if (pinnedIdx >= 0) stats[pinnedIdx].tier = 'o1';
+  return stats;
 }
+
+const tierInfo = (id) => scoring.TIERS.find((t) => t.id === id);
 
 /** Score a typed answer against a question, using everyone else's answers so far. */
 function scoreAnswer(question, raw) {
   const index = scoring.matchAnswer(raw, question.answers, question.prompt);
   if (index < 0) return { index, tier: scoring.INVALID, share: null };
-  const totalWeight = question.answers.reduce((s, a) => s + a.weight, 0);
-  const count = q.countAnswer.get(question.id, index).n;
-  const total = q.countValid.get(question.id).n;
-  const share = scoring.shareOf(question.answers[index].weight, totalWeight, count, total);
-  return { index, tier: scoring.tierFor(share), share };
+  const s = answerStats(question)[index];
+  return { index, tier: tierInfo(s.tier), share: s.share };
 }
 
 function getOrCreatePlay(date, playerId) {
@@ -306,6 +338,7 @@ function results(date, playerId) {
   return {
     date,
     number: diveNumber(date),
+    practice: isPractice(date),
     score: play.score,
     max: config.diveLength * 100,
     level: scoring.levelFor(play.score).name,
@@ -316,7 +349,7 @@ function results(date, playerId) {
       const row = rows.find((r) => r.position === i);
       const stats = answerStats(question);
       const byShare = [...stats].sort((a, b) => b.share - a.share);
-      const rare = byShare.filter((s) => s.tier === 'o1' || s.tier === 'ologn');
+      const rare = byShare.filter((s) => s.tier === 'ologn');
       return {
         prompt: question.prompt,
         category: question.category,
@@ -345,6 +378,39 @@ function status(date, playerId) {
   };
 }
 
+/**
+ * Start a random practice dive: 7 random questions, avoiding today's daily dive and
+ * the next week's (when the bank is big enough), spread over categories.
+ */
+function newPractice(playerId) {
+  const crypto = require('node:crypto');
+  const key = `P-${playerId.slice(0, 8)}-${crypto.randomBytes(6).toString('hex')}`;
+  const today = todayDate();
+  const avoid = new Set();
+  getDive(today); // make sure today's dive exists
+  for (const row of q.divesBetween.all(today, addDays(today, 7))) for (const id of JSON.parse(row.question_ids)) avoid.add(id);
+  const all = q.allQuestions.all().map(parseQuestion);
+  const shuffle = (arr) => {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const fresh = shuffle(all.filter((x) => !avoid.has(x.id)));
+  const rest = shuffle(all.filter((x) => avoid.has(x.id) && !(JSON.parse(q.dive.get(today)?.question_ids || '[]')).includes(x.id)));
+  const picked = [];
+  const cats = new Set();
+  for (const x of fresh) if (picked.length < config.diveLength && !cats.has(x.category)) { picked.push(x); cats.add(x.category); }
+  for (const x of [...fresh, ...rest]) if (picked.length < config.diveLength && !picked.includes(x)) picked.push(x);
+  if (picked.length < config.diveLength) return { error: 'Not enough questions for a practice dive.' };
+  const order = { easy: 0, medium: 1, hard: 2 };
+  picked.sort((a, b) => (order[a.difficulty] ?? 1) - (order[b.difficulty] ?? 1));
+  q.upsertDive.run(key, JSON.stringify(picked.map((x) => x.id)), 2);
+  return { dive: key };
+}
+
 /** Admin: answers players tried that weren't accepted, minus ones that match by now. */
 function unrecognized() {
   const cache = new Map();
@@ -363,8 +429,13 @@ function acceptUnrecognized(questionId, norm, { answer, aliasOf }) {
   return { ok: true, index: out.index };
 }
 
+const todayDate = (...a) => today(...a);
+
 module.exports = {
   today,
+  isPractice,
+  practiceOwner,
+  newPractice,
   addDays,
   isDate,
   suggestDive,

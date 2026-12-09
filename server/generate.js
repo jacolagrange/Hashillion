@@ -7,7 +7,7 @@ The game focuses on low-level and systems computer science: algorithms and data 
 computer architecture, CPU internals, pipelines, memory and caches, digital logic, C and C++,
 assembly, operating systems, compilers, Linux, git and other developer tooling, networking.
 Never write questions about front-end or web development (no JavaScript frameworks, CSS, HTML, HTTP status codes).
-Each question is an open-ended prompt with MANY valid answers (at least 40, ideally 60-150).
+Each question is an open-ended prompt with MANY valid answers (at least 60, ideally 80-150).
 Be exhaustive: include obscure, historical and well-known joke answers from CS culture.
 Players score more for correct answers that few other players think of, so a good prompt
 has a few obvious answers and a long tail of rarer but still verifiable ones.
@@ -25,7 +25,9 @@ const SCHEMA_HINT = `Reply with ONLY a JSON array, no prose, in this exact shape
   "answers":[{"answer":"Quicksort","aliases":["quick sort"],"weight":40},
     {"answer":"Stalin sort","aliases":["dropsort"],"weight":0.5,
      "info":"A joke algorithm that 'sorts' by deleting every element that is out of order."}]}]
-Give every rare answer (weight under 2) an "info": one plain sentence saying what it is.`;
+Give every rare answer (weight under 2) an "info": one plain sentence saying what it is.
+Mark exactly one iconic but genuinely rare answer with "pinned": true; it is the question's only O(1) answer.
+Each question needs at least 60 accepted answers.`;
 
 /** Send one message to Claude and return the text of the reply. */
 async function askClaude(user, system = SYSTEM) {
@@ -131,7 +133,10 @@ function sanitizeQuestion(input) {
       .slice(0, 10);
     const weight = Math.max(0.1, Math.min(100, Number(a.weight) || 1));
     const info = String(a.info || '').trim().slice(0, 240);
-    answers.push(info ? { answer, aliases, weight, info } : { answer, aliases, weight });
+    const entry = { answer, aliases, weight };
+    if (info) entry.info = info;
+    if (a.pinned === true && !answers.some((x) => x.pinned)) entry.pinned = true;
+    answers.push(entry);
   }
   if (answers.length < 3) throw new Error(`"${prompt}" needs at least 3 accepted answers`);
   const difficulty = ['easy', 'medium', 'hard'].includes(input.difficulty) ? input.difficulty : 'medium';

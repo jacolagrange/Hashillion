@@ -97,9 +97,20 @@ test('rarity: a common answer scores less than a rare one', async () => {
 
   const game = require('../server/game');
   const common = game.scoreAnswer(sorting, 'bubble sort');
-  const rare = game.scoreAnswer(sorting, 'spaghetti sort');
-  assert.ok(common.tier.points < rare.tier.points);
+  const rare = game.scoreAnswer(sorting, 'stalin sort');
+  assert.equal(common.tier.name, 'O(n!)');
   assert.equal(rare.tier.name, 'O(1)');
+  assert.ok(common.tier.points < rare.tier.points);
+
+  // Exactly one O(1) per question, 10+ in every other tier.
+  const stats = game.answerStats(sorting);
+  const by = (id) => stats.filter((x) => x.tier === id).length;
+  assert.equal(by('o1'), 1);
+  for (const id of ['ologn', 'onlogn', 'on2', 'o2n', 'onfact']) assert.ok(by(id) >= 10, `${id}: ${by(id)}`);
+
+  const os = body.questions.find((x) => x.prompt === 'Name an operating system');
+  assert.equal(game.scoreAnswer(os, 'TempleOS').tier.name, 'O(1)');
+  assert.equal(game.scoreAnswer(os, 'Windows').tier.name, 'O(n!)');
 });
 
 test('admin can schedule a dive, and guests cannot', async () => {
@@ -143,4 +154,34 @@ test('importing questions pasted from a Claude chat', async () => {
   const imp = await admin('POST', '/api/admin/import', { text: pasted });
   assert.equal(imp.body.questions.length, 1);
   assert.equal(imp.body.questions[0].answers.length, 3);
+});
+
+test('random practice dives: unlimited, separate from the daily stats', async () => {
+  const call = client();
+  const seed = require('../data/seed-questions');
+  const game = require('../server/game');
+  const { q, parseQuestion } = require('../server/db');
+  for (let round = 0; round < 2; round++) {
+    const { body } = await call('POST', '/api/practice/new');
+    assert.match(body.dive, /^P-/);
+    let prompt = null;
+    for (let i = 0; i < 7; i++) {
+      const next = await call('POST', '/api/play/next', { dive: body.dive });
+      assert.equal(next.body.position, i);
+      prompt = next.body.prompt;
+      const question = seed.find((x) => x.prompt === prompt);
+      const before = game.answerStats(parseQuestion(q.allQuestions.all().find((x) => x.prompt === prompt)));
+      const ans = await call('POST', '/api/play/answer', { dive: body.dive, position: i, answer: question.answers[0].answer });
+      assert.ok(ans.body.points > 0);
+      const after = game.answerStats(parseQuestion(q.allQuestions.all().find((x) => x.prompt === prompt)));
+      assert.equal(after[0].count, before[0].count, 'practice answers do not count');
+    }
+    const res = await call('GET', `/api/play/results?dive=${body.dive}`);
+    assert.equal(res.body.practice, true);
+    assert.equal(res.body.questions.length, 7);
+  }
+  // Someone else's practice key falls back to the daily dive.
+  const other = client();
+  const theirs = await other('POST', '/api/play/next', { dive: 'P-00000000-000000000000' });
+  assert.equal(theirs.body.position, 0);
 });

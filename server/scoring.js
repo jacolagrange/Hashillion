@@ -1,19 +1,50 @@
 'use strict';
 
 /**
- * Rarity tiers, named after time complexities: a common answer is slow (O(n!)),
- * an answer almost nobody gave is constant time (O(1)).
- * `max` is the upper bound (exclusive) of the answer's share of all answers.
- * Ordered rarest first.
+ * Rarity tiers, named after time complexities, rarest first.
+ * Tiers are assigned by RANK, not by a fixed percentage: all accepted answers of
+ * a question are sorted from most to least common and split into groups.
+ *  - O(1): exactly one answer, the question's pinned answer (or else the rarest)
+ *  - the rest is split from common to rare; every group has at least 10 answers
+ *    when the question has 51 or more (see rankTiers).
  */
 const TIERS = [
-  { id: 'o1', name: 'O(1)', label: 'Constant time: almost nobody said that', points: 100, max: 0.005 },
-  { id: 'ologn', name: 'O(log n)', label: 'Logarithmic: a rare find', points: 80, max: 0.02 },
-  { id: 'onlogn', name: 'O(n log n)', label: 'Linearithmic: nicely uncommon', points: 60, max: 0.05 },
-  { id: 'on2', name: 'O(n²)', label: 'Quadratic: a fair few said it', points: 40, max: 0.10 },
-  { id: 'o2n', name: 'O(2ⁿ)', label: 'Exponential: popular pick', points: 25, max: 0.20 },
-  { id: 'onfact', name: 'O(n!)', label: 'Factorial: everyone said that', points: 10, max: Infinity },
+  { id: 'o1', name: 'O(1)', label: 'Constant time: the one answer almost nobody finds', points: 100 },
+  { id: 'ologn', name: 'O(log n)', label: 'Logarithmic: a rare find', points: 80 },
+  { id: 'onlogn', name: 'O(n log n)', label: 'Linearithmic: nicely uncommon', points: 60 },
+  { id: 'on2', name: 'O(n²)', label: 'Quadratic: a fair few say it', points: 40 },
+  { id: 'o2n', name: 'O(2ⁿ)', label: 'Exponential: a popular pick', points: 25 },
+  { id: 'onfact', name: 'O(n!)', label: 'Factorial: among the most common answers', points: 10 },
 ];
+
+/** Share of the ranked answers (from the most common end) in each tier, and the minimum size. */
+const TIER_SHARES = [['onfact', 0.10], ['o2n', 0.12], ['on2', 0.15], ['onlogn', 0.20]];
+const MIN_PER_TIER = 10;
+
+/**
+ * Tier for every rank position, most common first, for `m` answers (O(1) excluded).
+ * With m >= 50 each tier gets at least 10 answers; smaller questions are split evenly.
+ */
+function rankTiers(m) {
+  const out = [];
+  if (m >= MIN_PER_TIER * 5) {
+    for (const [id, share] of TIER_SHARES) {
+      const size = Math.max(MIN_PER_TIER, Math.round(m * share));
+      for (let i = 0; i < size; i++) out.push(id);
+    }
+    while (out.length < m) out.push('ologn');
+    return out.slice(0, m);
+  }
+  const ids = ['onfact', 'o2n', 'on2', 'onlogn', 'ologn'];
+  const base = Math.floor(m / 5);
+  let extra = m - base * 5;
+  for (let g = 0; g < 5; g++) {
+    // Remainders go to the rarer groups.
+    const size = base + (g >= 5 - extra ? 1 : 0);
+    for (let i = 0; i < size; i++) out.push(ids[g]);
+  }
+  return out;
+}
 
 const INVALID = { id: 'invalid', name: 'Segfault', label: 'Time ran out without an accepted answer', points: 0 };
 
@@ -279,10 +310,6 @@ function shareOf(weight, totalWeight, count, total) {
   return (prior + count) / (PRIOR_PLAYERS + total);
 }
 
-function tierFor(share) {
-  return TIERS.find((t) => share < t.max) || TIERS[TIERS.length - 1];
-}
-
 function levelFor(score) {
   let level = LEVELS[0];
   for (const l of LEVELS) if (score >= l.min) level = l;
@@ -302,6 +329,6 @@ module.exports = {
   matchAnswer,
   buildIndex,
   shareOf,
-  tierFor,
+  rankTiers,
   levelFor,
 };

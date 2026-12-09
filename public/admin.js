@@ -37,10 +37,13 @@ const niceDate = (date) => new Date(`${date}T12:00:00`).toLocaleDateString(undef
 
 /** "Answer|alias|alias:weight # explanation" per line <-> answers array */
 function answersToText(answers) {
-  return answers.map((a) => `${[a.answer, ...(a.aliases || [])].join('|')}:${+Number(a.weight).toFixed(2)}${a.info ? ` # ${a.info}` : ''}`).join('\n');
+  return answers.map((a) => `${a.pinned ? '* ' : ''}${[a.answer, ...(a.aliases || [])].join('|')}:${+Number(a.weight).toFixed(2)}${a.info ? ` # ${a.info}` : ''}`).join('\n');
 }
 function textToAnswers(text) {
-  return text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+  let pinnedSeen = false;
+  return text.split('\n').map((line) => line.trim()).filter(Boolean).map((raw) => {
+    const isPinned = raw.startsWith('* ');
+    const line = isPinned ? raw.slice(2).trim() : raw;
     const hash = line.indexOf(' # ');
     const info = hash >= 0 ? line.slice(hash + 3).trim() : '';
     const body = hash >= 0 ? line.slice(0, hash) : line;
@@ -48,6 +51,7 @@ function textToAnswers(text) {
     const [answer, ...aliases] = m[1].split('|').map((x) => x.trim()).filter(Boolean);
     const out = { answer, aliases, weight: m[2] ? Number(m[2]) : 1 };
     if (info) out.info = info;
+    if (isPinned && !pinnedSeen) { out.pinned = true; pinnedSeen = true; }
     return out;
   }).filter((a) => a.answer);
 }
@@ -278,7 +282,7 @@ function renderBank() {
         <b>${esc(q.prompt)}</b>
         <div class="meta">
           <span class="chip">${esc(q.category)}</span><span class="chip">${esc(q.difficulty)}</span>
-          <span class="chip">${q.answers.length} answers</span>
+          <span class="chip">${q.answers.length} answers</span>${q.answers.length < 51 ? '<span class="chip" style="color:var(--t-on2)">needs 51+ for 10 per tier</span>' : ''}
           <span class="chip">${q.uses ? `${q.uses} answers given` : 'never played'}</span>
           ${q.source === 'generated' ? '<span class="chip">by Claude</span>' : ''}
         </div>
@@ -307,7 +311,7 @@ function openQuestionForm(q) {
         </select></label>
       </div>
       <label>Accepted answers <textarea name="answers" required placeholder="Quicksort|quick sort:40&#10;Merge sort:30&#10;Bogosort:2">${esc(q ? answersToText(q.answers) : '')}</textarea></label>
-      <p class="hint">One answer per line: <span class="mono">Answer|alias|alias:weight # explanation</span>. The explanation is optional and shown to players in the answer list. Aliases are other spellings that count as the same answer. Weight guesses how often players say it (100 = everyone, 1 = experts only); it sets the scores until enough people have played.${q?.uses ? ' This question has been played, so keep existing lines in place and add new answers at the end.' : ''}</p>
+      <p class="hint">One answer per line: <span class="mono">Answer|alias|alias:weight # explanation</span>. The explanation is optional and shown to players in the answer list. Start one line with <span class="mono">* </span> to make it the question's only O(1) answer. Aliases are other spellings that count as the same answer. Weight guesses how often players say it (100 = everyone, 1 = experts only); it sets the scores until enough people have played.${q?.uses ? ' This question has been played, so keep existing lines in place and add new answers at the end.' : ''}</p>
       <div class="row">
         <button class="btn" type="submit">${q ? 'Save changes' : 'Add to bank'}</button>
         <button class="btn ghost" type="button" id="cancelQ">Cancel</button>

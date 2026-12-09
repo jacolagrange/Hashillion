@@ -102,7 +102,7 @@ const q = {
     ON CONFLICT(date) DO UPDATE SET question_ids = excluded.question_ids, auto = excluded.auto,
       updated_at = excluded.updated_at`),
   deleteDive: db.prepare('DELETE FROM dives WHERE date = ?'),
-  divesBetween: db.prepare('SELECT * FROM dives WHERE date >= ? AND date <= ? ORDER BY date'),
+  divesBetween: db.prepare("SELECT * FROM dives WHERE date >= ? AND date <= ? AND date NOT LIKE 'P-%' ORDER BY date"),
   recentDives: db.prepare('SELECT question_ids FROM dives WHERE date >= ? AND date < ?'),
 
   play: db.prepare('SELECT * FROM plays WHERE date = ? AND player_id = ?'),
@@ -127,9 +127,10 @@ const q = {
   countValid: db.prepare(
     'SELECT COUNT(*) AS n FROM answers WHERE question_id = ? AND answer_index >= 0'
   ),
+  // Only daily dives count towards rarity; practice dives (date 'P-...') don't.
   answerCounts: db.prepare(`
-    SELECT answer_index, COUNT(*) AS n FROM answers
-    WHERE question_id = ? AND answer_index >= 0 GROUP BY answer_index`),
+    SELECT a.answer_index, COUNT(*) AS n FROM answers a JOIN plays p ON p.id = a.play_id
+    WHERE a.question_id = ? AND a.answer_index >= 0 AND p.date NOT LIKE 'P-%' GROUP BY a.answer_index`),
   insertMiss: db.prepare('INSERT INTO misses (play_id, question_id, raw, norm) VALUES (?, ?, ?, ?)'),
   unrecognized: db.prepare(`
     SELECT m.question_id, m.norm, MIN(m.raw) AS raw, COUNT(*) AS n, q.prompt,

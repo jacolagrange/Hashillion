@@ -58,11 +58,24 @@ const questions = [
     'Merkle tree|hash tree:0.5', 'Persistent array:0.1', 'Dynamic array|vector|arraylist:3', '2-3 tree:0.3', 'Scapegoat tree:0.1',
     'Cartesian tree:0.1', 'Gap buffer:0.1', 'Piece table:0.1', 'Zipper:0.1', 'Multiset|bag:0.2', 'Struct|record:0.5',
   ]),
-  q('Name a design pattern from the "Gang of Four" book', 'Software engineering', 'medium', [
+  q('Name a software design pattern', 'Software engineering', 'medium', [
     'Singleton:60', 'Factory method|factory:40', 'Observer:35', 'Strategy:20', 'Adapter:15', 'Decorator:15',
     'Builder:12', 'Abstract factory:10', 'Facade:8', 'Command:8', 'Iterator:8', 'Proxy:8', 'Prototype:5', 'Composite:5',
     'State:5', 'Template method:4', 'Visitor:5', 'Bridge:3', 'Mediator:3', 'Chain of responsibility:3', 'Flyweight:3',
     'Memento:2', 'Interpreter:2',
+    'Model-view-controller|mvc:15', 'Dependency injection|di|inversion of control|ioc:8', 'Repository:4', 'Active record:1', 'Data mapper:0.5',
+    'Null object:1', 'RAII|resource acquisition is initialization:3', 'Pimpl|pointer to implementation|opaque pointer:1', 'CRTP|curiously recurring template pattern:1',
+    'Object pool:2', 'Lazy initialization|lazy loading:2', 'Double-checked locking:0.8', 'Thread pool:3', 'Producer-consumer|producer consumer:3',
+    'Reactor:0.8', 'Proactor:0.3', 'Monitor object:0.3', 'Half-sync/half-async:0.1', 'Leader/followers:0.1', 'Active object:0.3',
+    'Pipes and filters|pipeline:1', 'Event sourcing:1', 'CQRS|command query responsibility segregation:1', 'Saga:0.5', 'Circuit breaker:1',
+    'Publish-subscribe|pub/sub|pubsub:3', 'Specification:0.2', 'Unit of work:0.5', 'Service locator:0.5', 'Module:0.5', 'Mixin:1',
+    'Type erasure:0.5', 'Model-view-viewmodel|mvvm:4', 'Model-view-presenter|mvp:2', 'Entity component system|ecs:2', 'Blackboard:0.2',
+    'Interceptor:0.3', 'Marker interface:0.2', 'Multiton:0.3', 'Twin:0.05', 'Servant:0.05', 'Delegation|delegate:1', 'Policy-based design|policy:0.3',
+    'Execute-around|execute around method:0.1', 'Copy-on-write|cow:1', 'Flux|unidirectional data flow:0.2', 'Microkernel|plug-in architecture:0.3',
+    'Layered architecture|n-tier:1', 'Hexagonal architecture|ports and adapters:0.5', 'Clean architecture|onion architecture:0.5', 'Event loop:0.5',
+    'Double dispatch:0.5', 'Fluent interface|method chaining:0.5', 'Guard clause:0.3', 'Retry|retry with backoff:0.3', 'Bulkhead:0.1', 'Sidecar:0.2',
+    'Strangler fig|strangler:0.2', 'Anti-corruption layer:0.1', 'Scheduler pattern:0.05', 'Balking:0.1', 'Guarded suspension:0.1',
+    'Read-write lock pattern:0.05', 'Lock object:0.05', 'Thread-specific storage|thread local storage:0.1', 'Futures and promises|future pattern:0.2',
   ]),
   q('Name a winner of the Turing Award', 'History', 'hard', [
     'Alan Kay|kay:4', 'Donald Knuth|knuth:20', 'Tim Berners-Lee|tim berners lee|berners-lee:20', 'Edsger Dijkstra|dijkstra:15',
@@ -256,22 +269,47 @@ const questions = [
     'Thermal sensor|digital thermal sensor:0.1', 'Ring bus|interconnect:0.1', 'Instruction cache|icache|i-cache:1', 'Data cache|dcache|d-cache:1',
   ]),
 
-  q('Name a C++ standard library container or container adaptor', 'C and C++', 'medium', [
-    'vector|std::vector:60', 'map|std::map:30', 'unordered_map|std::unordered_map|hashmap:20', 'set|std::set:15', 'list|std::list:12',
-    'array|std::array:10', 'deque|std::deque:8', 'stack|std::stack:10', 'queue|std::queue:10', 'priority_queue|std::priority_queue|priority queue:6',
-    'unordered_set|std::unordered_set:6', 'string|std::string|basic_string:5', 'multimap|std::multimap:3', 'multiset|std::multiset:3',
-    'forward_list|std::forward_list:2', 'unordered_multimap|std::unordered_multimap:1', 'unordered_multiset|std::unordered_multiset:1',
-    'flat_map|std::flat_map:0.5', 'flat_set|std::flat_set:0.4', 'flat_multimap|std::flat_multimap:0.2', 'flat_multiset|std::flat_multiset:0.2',
-    'inplace_vector|std::inplace_vector:0.2', 'hive|std::hive:0.1', 'valarray|std::valarray:0.3',
-  ]),
+  q('Name a C++ standard library header', 'C and C++', 'medium', [
+    '<iostream>|iostream:60', '<vector>|vector:45', '<string>|string:30', '<algorithm>|algorithm:20', '<map>|map:15', '<cmath>|cmath:10',
+    '<memory>|memory:8', '<unordered_map>|unordered_map:6', '<set>|set:5', '<fstream>|fstream:5', '<sstream>|sstream:4', '<iomanip>|iomanip:3',
+    '<cstdio>|cstdio:4', '<cstdlib>|cstdlib:4', '<cstring>|cstring:3', '<array>|array:3', '<list>|list:3', '<queue>|queue:3', '<stack>|stack:3',
+    '<deque>|deque:2', '<utility>|utility:2', '<functional>|functional:2', '<thread>|thread:3', '<mutex>|mutex:2', '<chrono>|chrono:2',
+    '<atomic>|atomic:1.5', '<bits/stdc++.h>|bits/stdc++.h|stdc++.h:4', '<numeric>|numeric:1', '<iterator>|iterator:1', '<tuple>|tuple:1',
+    '<optional>|optional:1', '<variant>|variant:1', '<any>|any:0.5', '<random>|random:1.5', '<regex>|regex:1', '<filesystem>|filesystem:1',
+    '<limits>|limits:1', '<climits>|climits:1', '<cstdint>|cstdint:1', '<cassert>|cassert:1', '<cctype>|cctype:0.5', '<ctime>|ctime:0.5',
+    '<exception>|exception:0.5', '<stdexcept>|stdexcept:0.5', '<typeinfo>|typeinfo:0.3', '<type_traits>|type_traits:0.5', '<initializer_list>|initializer_list:0.3',
+    '<bitset>|bitset:0.8', '<complex>|complex:0.3', '<valarray>|valarray:0.2', '<forward_list>|forward_list:0.3', '<unordered_set>|unordered_set:1',
+    '<condition_variable>|condition_variable:0.5', '<future>|future:0.5', '<shared_mutex>|shared_mutex:0.2', '<semaphore>|semaphore:0.2', '<latch>|latch:0.1',
+    '<barrier>|barrier:0.1', '<stop_token>|stop_token:0.05', '<span>|span:0.5', '<ranges>|ranges:0.5', '<concepts>|concepts:0.3', '<coroutine>|coroutine:0.3',
+    '<format>|format:0.5', '<numbers>|numbers:0.1', '<bit>|bit:0.2', '<compare>|compare:0.2', '<source_location>|source_location:0.1', '<version>|version:0.05',
+    '<expected>|expected:0.2', '<print>|print:0.3', '<generator>|generator:0.1', '<mdspan>|mdspan:0.1', '<flat_map>|flat_map:0.2', '<flat_set>|flat_set:0.1',
+    '<stacktrace>|stacktrace:0.1', '<spanstream>|spanstream:0.05', '<stdfloat>|stdfloat:0.05', '<inplace_vector>|inplace_vector:0.05', '<hive>|hive:0.02',
+    '<linalg>|linalg:0.02', '<text_encoding>|text_encoding:0.02', '<debugging>|debugging:0.01', '<rcu>|rcu:0.01', '<hazard_pointer>|hazard_pointer:0.01',
+    '<simd>|simd:0.02', '<contracts>|contracts:0.01', '<scoped_allocator>|scoped_allocator:0.05', '<memory_resource>|memory_resource:0.1', '<new>|new:0.2',
+    '<locale>|locale:0.1', '<codecvt>|codecvt:0.1', '<charconv>|charconv:0.2', '<string_view>|string_view:0.5', '<system_error>|system_error:0.1',
+    '<ratio>|ratio:0.1', '<typeindex>|typeindex:0.05', '<execution>|execution:0.2', '<istream>|istream:0.3', '<ostream>|ostream:0.3', '<ios>|ios:0.2',
+    '<iosfwd>|iosfwd:0.05', '<streambuf>|streambuf:0.05', '<syncstream>|syncstream:0.05', '<strstream>|strstream:0.02', '<cfloat>|cfloat:0.1',
+    '<cstddef>|cstddef:0.2', '<csignal>|csignal:0.05', '<csetjmp>|csetjmp:0.05', '<cstdarg>|cstdarg:0.05', '<cwchar>|cwchar:0.05', '<cwctype>|cwctype:0.02',
+    '<clocale>|clocale:0.02', '<cerrno>|cerrno:0.05', '<cfenv>|cfenv:0.02', '<cinttypes>|cinttypes:0.05', '<cuchar>|cuchar:0.02',   ]),
 
-  q('Name a C standard library header', 'C and C++', 'medium', [
-    'stdio.h|stdio:60', 'stdlib.h|stdlib:40', 'string.h|string:25', 'math.h|math:20', 'stdint.h|stdint:8', 'stdbool.h|stdbool:6',
-    'ctype.h|ctype:5', 'time.h|time:5', 'assert.h|assert:4', 'limits.h|limits:4', 'stddef.h|stddef:3', 'stdarg.h|stdarg:3',
-    'errno.h|errno:3', 'signal.h|signal:2', 'float.h|float:1.5', 'setjmp.h|setjmp:1', 'locale.h|locale:0.8', 'inttypes.h|inttypes:1',
-    'wchar.h|wchar:0.8', 'wctype.h|wctype:0.3', 'complex.h|complex:0.5', 'fenv.h|fenv:0.3', 'iso646.h|iso646:0.2', 'tgmath.h|tgmath:0.2',
-    'stdatomic.h|stdatomic:0.5', 'threads.h|threads:0.5', 'stdalign.h|stdalign:0.2', 'stdnoreturn.h|stdnoreturn:0.1', 'uchar.h|uchar:0.2',
-    'stdbit.h|stdbit:0.1', 'stdckdint.h|stdckdint:0.1',
+  q('Name a function from the C standard library', 'C and C++', 'medium', [
+    'printf:60', 'scanf:30', 'malloc:30', 'free:15', 'strlen:15', 'strcpy:10', 'strcmp:10', 'puts:6', 'gets:4', 'fopen:8', 'fclose:5',
+    'fprintf:5', 'sprintf:5', 'snprintf:3', 'fgets:4', 'fputs:1', 'getchar:4', 'putchar:4', 'fread:3', 'fwrite:3', 'fscanf:2', 'sscanf:2',
+    'calloc:4', 'realloc:4', 'memcpy:6', 'memset:4', 'memmove:1.5', 'memcmp:1', 'strcat:4', 'strncpy:2', 'strncmp:1.5', 'strncat:0.8',
+    'strchr:1.5', 'strrchr:0.5', 'strstr:1.5', 'strtok:1.5', 'strdup:1', 'strspn:0.2', 'strcspn:0.3', 'strpbrk:0.2', 'strerror:0.5', 'strcoll:0.05',
+    'strxfrm:0.05', 'atoi:5', 'atof:1', 'atol:0.5', 'strtol:1.5', 'strtoul:0.5', 'strtod:0.5', 'strtoll:0.2', 'rand:6', 'srand:3', 'abs:3',
+    'labs:0.2', 'div:0.2', 'qsort:3', 'bsearch:0.8', 'exit:4', 'abort:1', 'atexit:0.5', 'system:1', 'getenv:0.8', 'sqrt:6', 'pow:5', 'sin:2',
+    'cos:2', 'tan:1', 'atan2:0.5', 'exp:1', 'log:1', 'log10:0.3', 'floor:1.5', 'ceil:1.5', 'fabs:1', 'fmod:0.5', 'round:0.5', 'hypot:0.2',
+    'time:2', 'clock:1', 'difftime:0.2', 'localtime:0.3', 'gmtime:0.2', 'mktime:0.2', 'strftime:0.5', 'asctime:0.1', 'ctime:0.2',
+    'isalpha:1', 'isdigit:1', 'isspace:0.5', 'isupper:0.5', 'islower:0.5', 'isalnum:0.5', 'ispunct:0.2', 'toupper:1.5', 'tolower:1.5',
+    'fseek:1', 'ftell:0.8', 'rewind:0.3', 'feof:1', 'ferror:0.3', 'fflush:1', 'setvbuf:0.1', 'setbuf:0.1', 'remove:0.3', 'rename:0.2',
+    'tmpfile:0.1', 'tmpnam:0.05', 'perror:0.8', 'fgetc:0.8', 'fputc:0.5', 'getc:0.5', 'putc:0.3', 'ungetc:0.1', 'vprintf:0.2', 'vfprintf:0.1',
+    'vsnprintf:0.2', 'setjmp:0.3', 'longjmp:0.3', 'signal:0.5', 'raise:0.2', 'assert:2', 'va_start:0.3', 'va_arg:0.3', 'va_end:0.2', 'va_copy:0.05',
+    'aligned_alloc:0.1', 'quick_exit:0.02', 'at_quick_exit:0.01', 'thrd_create:0.05', 'mtx_lock:0.05', 'cnd_wait:0.02', 'call_once:0.02',
+    'atomic_load:0.05', 'atomic_fetch_add:0.05', 'wcslen:0.05', 'mbstowcs:0.05', 'wctomb:0.02', 'mblen:0.02', 'setlocale:0.1', 'localeconv:0.02',
+    'fegetround:0.01', 'feclearexcept:0.01', 'nan:0.02', 'isnan:0.2', 'isinf:0.1', 'fma:0.05', 'cbrt:0.05', 'erf:0.02', 'tgamma:0.02', 'lgamma:0.02',
+    'nextafter:0.02', 'frexp:0.02', 'ldexp:0.02', 'modf:0.02', 'trunc:0.1', 'lround:0.02', 'copysign:0.02', 'fmax:0.1', 'fmin:0.1', 'imaxabs:0.01',
+    'strtoimax:0.01', 'timespec_get:0.01', 'memccpy:0.02', 'strndup:0.05', 'memset_explicit:0.01', 'stdc_count_ones:0.01', 'ckd_add:0.01',
   ]),
 
   q('Name a C++ keyword', 'C and C++', 'medium', [
@@ -300,13 +338,16 @@ const questions = [
   ]),
 
   q('Name an x86-64 register', 'Assembly', 'hard', [
-    'RAX|eax|ax|al|ah:50', 'RBX|ebx|bx|bl|bh:15', 'RCX|ecx|cx|cl|ch:12', 'RDX|edx|dx|dl|dh:10', 'RSP|esp|sp|spl|stack pointer:15',
-    'RBP|ebp|bp|bpl|base pointer|frame pointer:10', 'RIP|eip|ip|instruction pointer:10', 'RSI|esi|si|sil:5', 'RDI|edi|di|dil:5',
-    'R8|r8d|r8w|r8b:3', 'R9|r9d|r9w|r9b:1.5', 'R10|r10d|r10w|r10b:1', 'R11|r11d|r11w|r11b:0.8', 'R12|r12d|r12w|r12b:0.8',
-    'R13|r13d|r13w|r13b:0.5', 'R14|r14d|r14w|r14b:0.5', 'R15|r15d|r15w|r15b:0.8', 'RFLAGS|eflags|flags:3', 'CS:0.8', 'DS:0.8',
-    'SS:0.5', 'ES:0.5', 'FS:1', 'GS:1', 'CR0:0.5', 'CR2:0.2', 'CR3:0.8', 'CR4:0.2', 'CR8:0.05', 'XMM0|xmm|xmm registers:2',
+    'RAX:30', 'EAX:25', 'AX:6', 'AL:5', 'AH:2', 'RBX:8', 'EBX:6', 'BX:2', 'BL:1', 'BH:0.5', 'RCX:6', 'ECX:5', 'CX:1.5', 'CL:1', 'CH:0.3',
+    'RDX:5', 'EDX:4', 'DX:1.5', 'DL:0.8', 'DH:0.3', 'RSP|stack pointer:12', 'ESP:4', 'SP:1', 'SPL:0.05', 'RBP|base pointer|frame pointer:8', 'EBP:4',
+    'BP:0.5', 'BPL:0.05', 'RIP|instruction pointer:8', 'EIP:3', 'IP:0.5', 'RSI:4', 'ESI:2', 'SI:0.5', 'SIL:0.05', 'RDI:4', 'EDI:2', 'DI:0.5', 'DIL:0.05',
+    'R8:3', 'R8D:0.3', 'R8W:0.1', 'R8B:0.1', 'R9:1.5', 'R10:1', 'R11:0.8', 'R12:0.8', 'R13:0.5', 'R14:0.5', 'R15:0.8', 'R9D:0.1', 'R10D:0.05',
+    'R11D:0.05', 'R12D:0.05', 'R13D:0.05', 'R14D:0.05', 'R15D:0.05', 'RFLAGS|flags:3', 'EFLAGS:1.5', 'CS:0.8', 'DS:0.8', 'SS:0.5', 'ES:0.5', 'FS:1',
+    'GS:1', 'CR0:0.5', 'CR2:0.2', 'CR3:0.8', 'CR4:0.2', 'CR8:0.05', 'XMM0|xmm|xmm registers:2', 'XMM1:0.3', 'XMM15:0.1', 'XMM31:0.02',
     'YMM0|ymm|ymm registers:0.5', 'ZMM0|zmm|zmm registers:0.3', 'ST0|st(0)|x87 registers:0.2', 'MM0|mmx registers|mm registers:0.1',
-    'DR0|debug registers|dr7:0.1', 'K0|opmask registers|k1:0.05', 'MXCSR:0.05', 'GDTR:0.05', 'IDTR:0.05', 'TR|task register:0.05', 'LDTR:0.05',
+    'DR7|dr0|debug registers:0.1', 'K0|opmask registers|k1:0.05', 'MXCSR:0.05', 'GDTR:0.05', 'IDTR:0.05', 'TR|task register:0.05', 'LDTR:0.05',
+    'EFER:0.02', 'XCR0:0.02', 'IA32_LSTAR|lstar:0.01', 'FS_BASE|fsbase:0.02', 'GS_BASE|gsbase|kernel_gs_base:0.02', 'TSC|time stamp counter:0.1',
+    'PKRU:0.01', 'TMM0|amx tile registers:0.01', 'BND0|mpx bounds registers:0.01', 'SSP|shadow stack pointer:0.01',
   ]),
 
   q('Name a CPU cache concept or term', 'Memory', 'medium', [
@@ -468,7 +509,10 @@ const questions = [
 ];
 
 // Merge the extra answer lists (kept in separate files so they are easy to extend).
-const extras = Object.assign({}, require('./extra-answers-1'), require('./extra-answers-2'), require('./extra-answers-3'));
+const extras = {};
+for (const file of ['./extra-answers-1', './extra-answers-2', './extra-answers-3', './extra-answers-4']) {
+  for (const [prompt, list] of Object.entries(require(file))) extras[prompt] = [...(extras[prompt] || []), ...list];
+}
 for (const question of questions) {
   const more = extras[question.prompt];
   if (more) question.answers.push(...q('', '', '', more).answers);
@@ -481,6 +525,15 @@ for (const question of questions) {
     if (!a) throw new Error(`Explanation for unknown answer "${name}" in "${question.prompt}"`);
     a.info = text;
   }
+}
+// The one answer per question that is always O(1).
+const pinned = require('./pinned');
+for (const question of questions) {
+  const name = pinned[question.prompt];
+  if (!name) throw new Error(`No pinned O(1) answer for "${question.prompt}"`);
+  const a = question.answers.find((x) => x.answer === name);
+  if (!a) throw new Error(`Pinned answer "${name}" not found in "${question.prompt}"`);
+  a.pinned = true;
 }
 for (const prompt of Object.keys(extras)) {
   if (!questions.some((x) => x.prompt === prompt)) throw new Error(`Extra answers for unknown prompt: ${prompt}`);

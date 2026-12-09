@@ -5,15 +5,17 @@
 Every day there are seven prompts, such as *"Name a sorting algorithm"* or *"Name a component inside a CPU"*, and you have 25 seconds for each one.
 Every prompt has many right answers. The fewer other players gave yours, the better its time complexity:
 
-| Tier | Meaning | Points |
+| Tier | Which answers | Points |
 |---|---|---|
-| `O(1)` | almost nobody said that | 100 |
-| `O(log n)` | a rare find | 80 |
-| `O(n log n)` | nicely uncommon | 60 |
-| `O(n²)` | a fair few said it | 40 |
-| `O(2ⁿ)` | popular pick | 25 |
-| `O(n!)` | everyone said that | 10 |
-| `Segfault` | not an accepted answer | 0 |
+| `O(1)` | exactly **one** answer per question: an iconic, genuinely rare one (e.g. TempleOS for operating systems) | 100 |
+| `O(log n)` | the rarest answers after that | 80 |
+| `O(n log n)` | uncommon answers (next 20%) | 60 |
+| `O(n²)` | fairly common (next 15%) | 40 |
+| `O(2ⁿ)` | popular (next 12%) | 25 |
+| `O(n!)` | the most common answers (top 10%) | 10 |
+| `Segfault` | time ran out without an accepted answer | 0 |
+
+Tiers are assigned **by rank**. All accepted answers are sorted from most to least common, using real player answers blended with estimated popularity. Every tier except O(1) holds at least 10 answers, and every sample question has more than 51 answers.
 
 At the end you see your answers as a hash table: a rare answer sits alone in its bucket, and a common one shows a chain of collisions.
 Your total (out of 700) gives you a rank from *Hello World* to *Turing Laureate*.
@@ -32,11 +34,11 @@ Inspired by [Krillion](https://krillion.io).
   - Typos are forgiven, including swapped letters ("unsgined").
   - Short answers stay exact, so `jl` and `jle` are different, and port numbers must match exactly.
   - Typing several answers at once is rejected.
-- **40 low-level sample questions with 3,200+ accepted answers**: algorithms, data structures, CPU internals, pipelines, caches, memory, digital logic, C/C++, x86, Linux, git, file systems and more. Some 275 rare answers come with a one-sentence explanation.
+- **40 low-level sample questions with 4,000+ accepted answers**: algorithms, data structures, CPU internals, pipelines, caches, memory, digital logic, C/C++, x86, Linux, git, file systems and more. Some 275 rare answers come with a one-sentence explanation.
 - **Results**: your answers drawn as a hash table (buckets, linked-list nodes, collision chains, NULL). Tap a bucket to see every accepted answer grouped by rarity, with search and explanations.
 - **Admin panel** at `/admin`:
   - **Schedule**: choose the 7 prompts for any day, or use *Suggest 7*. Days you leave open fill themselves automatically.
-  - **Question bank**: add and edit prompts. Answers are written one per line as `Answer|alias|alias:weight # explanation`.
+  - **Question bank**: add and edit prompts. Answers are written one per line as `Answer|alias|alias:weight # explanation`. A line starting with `* ` marks the question's single O(1) answer.
   - **Add questions**: copy a ready-made prompt into any Claude chat, paste the reply back, review, and save. No API key needed. With an API key it can also generate directly.
   - **Unrecognized**: everything players typed that wasn't accepted. If one is correct, accept it as a new answer or as another name for an existing answer.
   - **Stats**: players, scores and answer counts per day.
@@ -115,9 +117,7 @@ The weights act as 100 imaginary players. An answer's share is:
 share = (weight / total weight × 100 + real players who said it) / (100 + real valid answers)
 ```
 
-So scores make sense from the very first player, and as more people play, real answers take over.
-Each answer is scored when it is submitted, against everyone who answered before you.
-The share then maps to a tier: under 0.5% is `O(1)`, under 2% is `O(log n)`, under 5% is `O(n log n)`, under 10% is `O(n²)`, under 20% is `O(2ⁿ)`, and anything more common is `O(n!)`.
+Answers are ranked by share. The pinned answer, or the rarest one if none is pinned, is the only `O(1)`. The rest is split by rank: top 10% `O(n!)`, next 12% `O(2ⁿ)`, next 15% `O(n²)`, next 20% `O(n log n)`, and the remainder `O(log n)`. Each of these gets at least 10 answers. Ties are broken by weight, then by a stable random order. Your answer is scored when you submit it, against everyone who answered before you.
 
 ## Project layout
 

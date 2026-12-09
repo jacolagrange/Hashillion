@@ -9,13 +9,14 @@ const COLLISIONS = { o1: 0, ologn: 1, onlogn: 2, on2: 3, o2n: 5, onfact: 8, inva
 const TIER_ORDER = ['o1', 'ologn', 'onlogn', 'on2', 'o2n', 'onfact'];
 
 let cfg = null;
+let dive = null;         // null = today's daily dive, otherwise a practice dive key
 let status = null;
 let current = null;      // current question from the server
 let deadline = 0;        // performance.now() when time runs out
 let timerRaf = 0;
 let submitting = false;
 let tries = [];          // wrong answers on the current prompt
-const seenTiers = [];    // tiers this session, for the progress pins
+let seenTiers = [];      // tiers this dive, for the progress pins
 
 async function api(method, url, body) {
   const res = await fetch(url, {
@@ -197,9 +198,22 @@ function renderHome() {
 }
 
 $('startBtn').addEventListener('click', () => {
+  dive = null;
+  seenTiers = [];
   if (status.finished) loadResults();
   else nextQuestion();
 });
+
+async function startPractice() {
+  try {
+    const r = await api('POST', '/api/practice/new');
+    dive = r.dive;
+    seenTiers = [];
+    nextQuestion();
+  } catch (err) { toast(err.message); }
+}
+$('practiceBtn').addEventListener('click', startPractice);
+$('againBtn').addEventListener('click', startPractice);
 
 // ---------- play ----------
 
@@ -228,11 +242,11 @@ function lcd(line, isError = false) {
 
 async function nextQuestion() {
   try {
-    const q = await api('POST', '/api/play/next');
+    const q = await api('POST', '/api/play/next', dive ? { dive } : undefined);
     if (q.finished) return loadResults();
     current = q;
     show('play');
-    $('qRef').textContent = `U1 · PROMPT ${q.position + 1}/${q.total}`;
+    $('qRef').textContent = `${dive ? 'PRACTICE' : 'U1'} · PROMPT ${q.position + 1}/${q.total}`;
     $('qCat').textContent = q.category.toUpperCase();
     $('qDiff').textContent = q.difficulty;
     $('qPrompt').textContent = q.prompt;
@@ -291,7 +305,7 @@ async function submit(timeout = false) {
   $('submitBtn').disabled = true;
   lcd(timeout ? 'TIME UP' : 'HASHING…');
   try {
-    const r = await api('POST', '/api/play/answer', { position: current.position, answer });
+    const r = await api('POST', '/api/play/answer', { position: current.position, answer, dive });
     if (r.retry) {
       submitting = false;
       tries.push(answer);
@@ -351,7 +365,7 @@ let lastResults = null;
 
 async function loadResults() {
   try {
-    const r = await api('GET', '/api/play/results');
+    const r = await api('GET', `/api/play/results${dive ? `?dive=${encodeURIComponent(dive)}` : ''}`);
     lastResults = r;
     r.questions.forEach((q, i) => { seenTiers[i] = q.tier; });
     renderResults(r);
@@ -364,14 +378,14 @@ async function loadResults() {
 const GND = '<svg viewBox="0 0 22 20" aria-hidden="true"><path d="M11 0v8M3 8h16M6 12h10M9 16h4" stroke="var(--silk-dim)" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
 
 function renderResults(r) {
-  $('resDive').textContent = `DIVE #${r.number} · ${r.date}`;
+  $('resDive').textContent = r.practice ? 'RANDOM DIVE · PRACTICE' : `DIVE #${r.number} · ${r.date}`;
   $('resLevel').textContent = r.level;
   $('resScore').innerHTML = `${r.score}<small>/${r.max}</small>`;
   const best = r.questions.reduce((a, q) => (q.points > a.points ? q : a), r.questions[0]);
   const o1 = r.questions.filter((q) => q.tier === 'o1').length;
   $('resSub').innerHTML = [
-    `<span class="chip">${r.players} player${r.players === 1 ? '' : 's'} today</span>`,
-    r.players > 1 ? `<span class="chip">beat ${r.percentile}% of players</span>` : '',
+    r.practice ? '<span class="chip">practice: doesn\'t affect the daily stats</span>' : `<span class="chip">${r.players} player${r.players === 1 ? '' : 's'} today</span>`,
+    !r.practice && r.players > 1 ? `<span class="chip">beat ${r.percentile}% of players</span>` : '',
     o1 ? `<span class="chip t-o1" style="color:var(--t-o1);border-color:var(--t-o1)">${o1}× O(1)</span>` : '',
     best && best.points > 0 ? `<span class="chip">best pick: ${esc(best.matched || best.yourAnswer)}</span>` : '',
   ].join('');
@@ -463,7 +477,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('shee
 
 function shareText(r) {
   const squares = r.questions.map((q) => SHARE_EMOJI[q.tier] || '⬜').join('');
-  return `${cfg.gameName} #${r.number} · ${r.score}/${r.max}\n${squares}\n${r.level}\n${location.origin}`;
+  return `${cfg.gameName} ${r.practice ? 'random dive' : `#${r.number}`} · ${r.score}/${r.max}\n${squares}\n${r.level}\n${location.origin}`;
 }
 
 $('shareBtn').addEventListener('click', async () => {

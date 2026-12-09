@@ -230,20 +230,23 @@ module.exports = {
     'AGU': 'Address generation unit: computes memory addresses for loads and stores.',
   },
 
-  'Name a C++ standard library container or container adaptor': {
-    'flat_map': 'A C++23 map adaptor that stores keys and values in sorted contiguous arrays for cache-friendly lookups.',
-    'hive': 'A C++26 container (formerly plf::colony) with stable element addresses and fast insertion and erasure.',
-    'inplace_vector': 'A C++26 vector with fixed capacity that stores its elements inside the object itself, with no heap allocation.',
-    'valarray': 'A numeric array type from C++98 that supports element-wise arithmetic.',
-    'forward_list': 'A singly linked list, added in C++11.',
+  'Name a C++ standard library header': {
+    '<bits/stdc++.h>': 'Not a standard header but a GCC-internal one that includes everything, popular in competitive programming.',
+    '<flat_map>': 'C++23: a map adaptor that stores keys and values in sorted contiguous arrays for cache-friendly lookups.',
+    '<hive>': 'C++26: a container (formerly plf::colony) with stable element addresses and fast insertion and erasure.',
+    '<inplace_vector>': 'C++26: a vector with fixed capacity that stores its elements inside the object itself, with no heap allocation.',
+    '<rcu>': 'C++26: read-copy-update support, for lock-free reading of shared data.',
+    '<mdspan>': 'C++23: a non-owning multidimensional view over contiguous data.',
+    '<stacktrace>': 'C++23: lets a program capture and print its own call stack.',
   },
 
-  'Name a C standard library header': {
-    'setjmp.h': 'Provides setjmp and longjmp for non-local jumps, a primitive form of exceptions.',
-    'stdckdint.h': 'A C23 header with checked integer arithmetic that reports overflow.',
-    'stdbit.h': 'A C23 header for bit operations such as counting leading zeros.',
-    'iso646.h': 'Defines alternative spellings like and, or and not for operators.',
-    'tgmath.h': 'Type-generic math macros that pick the float, double or long double version automatically.',
+  'Name a function from the C standard library': {
+    'longjmp': 'Jumps back to a point saved earlier with setjmp, unwinding the stack: a primitive form of exceptions.',
+    'ckd_add': 'C23: adds two integers and reports whether the result overflowed.',
+    'stdc_count_ones': 'C23 (<stdbit.h>): counts the 1 bits in an integer.',
+    'memset_explicit': 'C23: clears memory in a way the compiler may not optimise away, for wiping secrets.',
+    'quick_exit': 'C11: exits the program without running atexit handlers or flushing streams.',
+    'strtok': 'Splits a string into tokens; it keeps hidden state, so it is not thread-safe.',
   },
 
   'Name a C++ keyword': {

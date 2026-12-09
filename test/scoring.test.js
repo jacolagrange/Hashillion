@@ -34,14 +34,16 @@ test('recognises answers the way a person would write them', () => {
   assert.equal(answerOf('Name a logic gate', 'XOR gate'), 'XOR');
   assert.equal(answerOf('Name a logic gate', 'not'), 'NOT');
   assert.equal(answerOf('Name an x86 instruction mnemonic', 'mov instruction'), 'MOV');
-  assert.equal(answerOf('Name an x86-64 register', 'eax'), 'RAX');
+  assert.equal(answerOf('Name an x86-64 register', 'eax'), 'EAX');
+  assert.equal(answerOf('Name an x86-64 register', 'stack pointer'), 'RSP');
   assert.equal(answerOf('Name an x86-64 register', 'the rsp register'), 'RSP');
   assert.equal(answerOf('Name a file system', 'ext4 file system'), 'ext4');
   assert.equal(answerOf('Name a component inside a CPU', 'registers'), 'Registers');
   assert.equal(answerOf('Name a component inside a CPU', 'arithmetic logic unit'), 'ALU');
   assert.equal(answerOf('Name a C keyword', 'volitile'), 'volatile');
   assert.equal(answerOf('Name a C keyword', 'unsgined'), 'unsigned');
-  assert.equal(answerOf('Name a C++ standard library container or container adaptor', 'std::vector'), 'vector');
+  assert.equal(answerOf('Name a software design pattern', 'singleton pattern'), 'Singleton');
+  assert.equal(answerOf('Name an operating system', 'temple os'), 'TempleOS');
   assert.equal(answerOf('Name a C or POSIX function for working with memory', 'memalign'), 'memalign');
   assert.equal(answerOf('Name a C or POSIX function for working with memory', 'posix_memalign'), 'posix_memalign');
   assert.equal(answerOf('Name an application-layer internet protocol', 'HTTPS'), 'HTTPS');
@@ -58,7 +60,10 @@ test('stays strict where one character changes the meaning', () => {
   assert.equal(answerOf('Name an x86 instruction mnemonic', 'jl'), 'JL');
   assert.equal(answerOf('Name an x86-64 register', 'r16'), null);
   assert.equal(answerOf('Name a well-known TCP or UDP port number', '81'), null);
-  assert.equal(answerOf('Name a C standard library header', 'stdio.h'), 'stdio.h');
+  assert.equal(answerOf('Name a C++ standard library header', '#include <vector>'), '<vector>');
+  assert.equal(answerOf('Name a C++ standard library header', 'vector'), '<vector>');
+  assert.equal(answerOf('Name a function from the C standard library', 'printf()'), 'printf');
+  assert.equal(answerOf('Name a function from the C standard library', 'sprintf'), 'sprintf');
   assert.equal(answerOf('Name a logic gate', 'xand'), null);
 });
 
@@ -72,13 +77,18 @@ test('rejects lists of several answers and nonsense', () => {
   assert.equal(answerOf(sort, ''), null);
 });
 
-test('rarer answers land in better complexity tiers', () => {
-  assert.equal(s.tierFor(0.5).name, 'O(n!)');
-  assert.equal(s.tierFor(0.15).name, 'O(2ⁿ)');
-  assert.equal(s.tierFor(0.07).name, 'O(n²)');
-  assert.equal(s.tierFor(0.03).name, 'O(n log n)');
-  assert.equal(s.tierFor(0.01).name, 'O(log n)');
-  assert.equal(s.tierFor(0.001).name, 'O(1)');
+test('rank-based tiers: at least 10 per tier from 51 answers', () => {
+  for (const m of [50, 60, 99, 200, 400]) {
+    const t = s.rankTiers(m);
+    assert.equal(t.length, m);
+    for (const id of ['onfact', 'o2n', 'on2', 'onlogn', 'ologn']) {
+      assert.ok(t.filter((x) => x === id).length >= 10, `${id} has 10+ of ${m}`);
+    }
+    assert.ok(!t.includes('o1'), 'O(1) is never assigned by rank');
+    assert.equal(t[0], 'onfact');
+    assert.equal(t[m - 1], 'ologn');
+  }
+  assert.deepEqual(s.rankTiers(5), ['onfact', 'o2n', 'on2', 'onlogn', 'ologn']);
 });
 
 test('real answers gradually outweigh the priors', () => {
@@ -95,6 +105,10 @@ test('levels cover the score range', () => {
 
 test('sample questions: every answer and alias is recognised as itself', () => {
   assert.ok(seed.length >= 40, 'enough sample questions');
+  for (const question of seed) {
+    assert.ok(question.answers.length >= 51, `"${question.prompt}" has ${question.answers.length} answers, needs 51+`);
+    assert.equal(question.answers.filter((a) => a.pinned).length, 1, `"${question.prompt}" has exactly one pinned O(1) answer`);
+  }
   for (const question of seed) {
     const names = new Set();
     question.answers.forEach((a, i) => {
