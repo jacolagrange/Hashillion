@@ -25,5 +25,10 @@
     "answer": "Terry A. Davis",
     "tier": "o1",
     "info": "Hell no, I'm a white man, I wrote my own fucking compiler. I'm not a ****** like Linus, I'm a professional!"
+  },
+  {
+    "prompt": "Name a famous Easter egg, joke or meme from programming culture",
+    "answer": "i++++i",
+    "tier": "ologn"
   }
 ]
