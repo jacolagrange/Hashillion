@@ -356,6 +356,8 @@
     .sheet .close { width: 44px; height: 44px; padding: 0; font-size: 22px; flex: none; }
     .sheet-sum { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0 14px; }
     .sheet-search { margin-bottom: 18px; }
+    .update { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn.small { padding: 6px 12px; font-size: 13px; }
     .suggest { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line, rgba(255,255,255,.12)); }
     .suggest-form { display: grid; gap: 8px; margin-top: 12px; }
     .suggest-form label { margin-top: 4px; }
@@ -397,7 +399,9 @@
   </main>
 
   <footer style="padding:26px 0 40px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-    <span class="silk" id="footName">Hashillion</span><span class="silk">A new dive every day at midnight</span>
+    <span class="silk" id="footName">Hashillion</span>
+    <span class="update hidden" id="update"><span class="silk" id="updateMsg"></span><button class="btn ghost small" id="updateBtn" type="button">Check for updates</button></span>
+    <span class="silk">A new dive every day at midnight</span>
   </footer>
 </div>
 

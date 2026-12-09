@@ -97,6 +97,7 @@ function playerId(req, res) {
 const handle = (fn) => async (req, res) => {
   try {
     const out = await fn(req, res);
+    if (res.headersSent) return;
     if (out && out.error) return res.status(out.status || 400).json(out);
     res.json(out);
   } catch (err) {
@@ -167,6 +168,47 @@ app.get('/api/play/results', handle((req, res) => {
 }));
 
 // ---------- pages ----------
+
+// Updating from the browser: "git pull", then restart. Only from this computer.
+const ROOT = path.join(__dirname, '..');
+const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+function git(args) {
+  const { execFile } = require('node:child_process');
+  return new Promise((resolve) => {
+    execFile('git', args, { cwd: ROOT, timeout: 60000 }, (err, stdout, stderr) => {
+      resolve({ ok: !err, out: String(stdout).trim(), err: String(stderr || err?.message || '').trim() });
+    });
+  });
+}
+
+app.get('/api/update', handle(async (req, res) => {
+  if (!isLocal(req)) return res.status(403).json({ error: 'Updates can only be done on the computer running the game.' });
+  const head = await git(['rev-parse', '--short', 'HEAD']);
+  if (!head.ok) return res.json({ error: 'This copy is not a git clone, so it cannot update itself.' });
+  const fetched = await git(['fetch', '--quiet']);
+  if (!fetched.ok) return res.json({ version: head.out, error: 'Could not reach GitHub. Are you online?' });
+  const behind = await git(['rev-list', '--count', 'HEAD..@{u}']);
+  res.json({ version: head.out, behind: Number(behind.out) || 0 });
+}));
+
+app.post('/api/update', handle(async (req, res) => {
+  if (!isLocal(req)) return res.status(403).json({ error: 'Updates can only be done on the computer running the game.' });
+  const before = (await git(['rev-parse', 'HEAD'])).out;
+  const pull = await git(['pull', '--ff-only', '--quiet']);
+  if (!pull.ok) {
+    const dirty = /local changes|overwritten|uncommitted/i.test(pull.err);
+    return res.json({ error: dirty
+      ? 'You changed files locally, so git cannot update automatically. Commit or undo your changes first.'
+      : `git pull failed: ${pull.err.split('\n')[0]}` });
+  }
+  const changed = (await git(['diff', '--name-only', before, 'HEAD'])).out.split('\n');
+  const supervised = process.env.HASHILLION_SUPERVISED === '1';
+  res.json({ ok: true, restarting: supervised });
+  if (supervised) {
+    const code = changed.some((f) => f === 'package.json' || f === 'package-lock.json') ? 76 : 75;
+    setTimeout(() => process.exit(code), 300);
+  }
+}));
 
 const pub = path.join(__dirname, '..', 'public');
 app.use(express.static(pub, { extensions: ['html'] }));

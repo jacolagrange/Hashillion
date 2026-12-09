@@ -706,5 +706,47 @@ function startCountdown() {
     $('startText').textContent = 'Unavailable';
     $('startNote').textContent = err.message;
   }
+// Updating from the browser (only on the computer running the game).
+(() => {
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return;
+  const box = $('update'), msg = $('updateMsg'), btn = $('updateBtn');
+  box.classList.remove('hidden');
+  let behind = 0;
+  const waitAndReload = async () => {
+    msg.textContent = 'Restarting…';
+    await new Promise((r) => setTimeout(r, 1500));
+    for (let i = 0; i < 60; i++) {
+      try { if ((await fetch('/api/config', { cache: 'no-store' })).ok) return location.reload(); } catch {}
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    msg.textContent = 'The server did not come back. Run npm start again.';
+  };
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      if (!behind) {
+        msg.textContent = 'Checking…';
+        const r = await fetch('/api/update', { cache: 'no-store' }).then((x) => x.json());
+        if (r.error) msg.textContent = r.error;
+        else if (r.behind) {
+          behind = r.behind;
+          msg.textContent = `${r.behind} update${r.behind > 1 ? 's' : ''} available`;
+          btn.textContent = 'Update now';
+        } else msg.textContent = `Up to date (${r.version})`;
+      } else {
+        msg.textContent = 'Updating…';
+        const r = await fetch('/api/update', { method: 'POST' }).then((x) => x.json());
+        if (r.error) msg.textContent = r.error;
+        else if (r.restarting) return waitAndReload();
+        else msg.textContent = 'Updated. Stop the server (Ctrl+C) and run npm start to finish.';
+      }
+    } catch {
+      msg.textContent = 'Could not reach the game server.';
+    }
+    btn.disabled = false;
+  });
+})();
+
 })();
 }
+

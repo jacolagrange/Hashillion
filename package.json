@@ -5,13 +5,14 @@
   "main": "server/index.js",
   "type": "commonjs",
   "scripts": {
-    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
+    "start": "node server/run.js",
     "dev": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --watch server/index.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
   },
   "engines": {
     "node": ">=22.13"
   },
+  "author": "Jaco Lagrange",
   "license": "MIT",
   "dependencies": {
     "express": "^5.1.0"

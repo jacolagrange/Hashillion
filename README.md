@@ -17,7 +17,7 @@ npm start
 
 Open http://localhost:3000.
 
-To update later, run `git pull` and then `npm start`.
+To update later, click **Check for updates** at the bottom of the home page. The game pulls the latest version and reloads by itself. (Or run `git pull` and restart `npm start`.)
 
 ## Add your own questions
 
@@ -72,3 +72,7 @@ Add `!` (for example `/logn!`) to add it even if the game thinks it already coun
 ## Settings
 
 All settings are optional. To change the port, timezone or database location, copy `.env.example` to `.env` and edit it. To start over with a fresh database, delete `hashillion.db`.
+
+## License
+
+MIT © Jaco Lagrange. See [LICENSE](LICENSE).
